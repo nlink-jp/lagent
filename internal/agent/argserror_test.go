@@ -113,3 +113,51 @@ func TestRefusedBeforeRunIsNotRan(t *testing.T) {
 	}
 }
 
+// The operator is told the call shown was not run, and a call the
+// output limit cut is routed to a shorter call rather than the same one.
+func TestArgsErrorNoticeAndCutRoute(t *testing.T) {
+	const reason = "arguments are not a JSON object: unexpected end of JSON input"
+	for _, cut := range []bool{false, true} {
+		finish := "tool_calls"
+		if cut {
+			finish = "length"
+		}
+		mb := &mockBackend{responses: []*llm.Response{
+			{ToolCalls: []llm.ToolCall{{ID: "c1", Name: "write_file", ArgsError: reason}}, FinishReason: finish},
+			{Content: "ok"},
+		}}
+		var notices []string
+		reg, err := tools.New(t.TempDir(),
+			func(ctx context.Context, command string) *exec.Cmd {
+				return exec.CommandContext(ctx, "/bin/bash", "-c", command)
+			}, 5*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := New(Options{
+			Backend: mb, Registry: reg, Gate: &approveAll{},
+			System: "s", MaxTurns: 5,
+			OnNotice: func(msg string) { notices = append(notices, msg) },
+		})
+		if _, err := a.Run(context.Background(), "write it", nil); err != nil {
+			t.Fatal(err)
+		}
+		told := false
+		for _, n := range notices {
+			if strings.Contains(n, "write_file was not run") {
+				told = true
+			}
+		}
+		if !told {
+			t.Errorf("cut=%v: the operator was not told the call was not run: %v", cut, notices)
+		}
+		got := mb.calls[1][len(mb.calls[1])-1].Content
+		wantCut := strings.Contains(got, "length limit") && strings.Contains(got, "shorter call")
+		if wantCut != cut {
+			t.Errorf("cut=%v: result %q", cut, got)
+		}
+		if !strings.Contains(got, reason) {
+			t.Errorf("cut=%v: the parse reason was dropped: %q", cut, got)
+		}
+	}
+}

@@ -236,7 +236,11 @@ type Messages struct {
 	// (independent review). This is the line the suppressed dialog owes
 	// them.
 	CeilingRefusedAgainFmt string
-	HistoryCleared         string
+	// ArgsRefusedFmt: %s = the tool. The call was shown as it arrived
+	// and then not run, because its arguments did not parse; without
+	// this line the operator watched the model retry with nothing said.
+	ArgsRefusedFmt string
+	HistoryCleared string
 
 	// TranscriptFailedFmt: the cause. What reached the disk still
 	// resumes; what follows the failure does not.
@@ -491,6 +495,7 @@ keys:
 	ReadOnlyOff:            "read-only mode: OFF\n",
 	ReadOnlyUsage:          "usage: /readonly on|off · no argument shows the state\n",
 	CeilingRefusedAgainFmt: "%s refused: read-only is still on. You declined to lift it this turn, so this one was not asked",
+	ArgsRefusedFmt:         "%s was not run: the model's arguments were not a JSON object. The model was told why",
 	HistoryCleared:         "history cleared — the next message starts a fresh conversation\n",
 
 	TranscriptFailedFmt:    "session transcript write failed (%s) — recording stopped, so this session can no longer be resumed in full; restart lagent to record again",
@@ -688,6 +693,7 @@ var ja = Messages{
 	ReadOnlyOff:            "読み取り専用モード: OFF\n",
 	ReadOnlyUsage:          "使い方: /readonly on|off・引数なしで状態を表示\n",
 	CeilingRefusedAgainFmt: "%s を拒否: 読み取り専用モードのままです。このターンで解除しないと答えたため、確認は出していません",
+	ArgsRefusedFmt:         "%s は実行していません: モデルの引数が JSON オブジェクトではありませんでした。理由はモデルに伝えています",
 	HistoryCleared:         "履歴をクリアしました — 次のメッセージから新しい会話が始まります\n",
 
 	TranscriptFailedFmt:    "セッション記録の書き込みに失敗しました（%s）。記録が停止したため、このセッションは完全な形では再開できません。記録を再開するには lagent を起動し直してください",

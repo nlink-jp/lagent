@@ -980,6 +980,14 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 			// real path it leads to, once, before anything shows, judges,
 			// hooks, runs or records the call (ADR-0041 §1).
 			tc = a.intoRoots(tc)
+			// Arguments that did not parse in a response the output
+			// limit cut are almost always the cut itself ("unexpected
+			// end of JSON input"), and the model is not otherwise told
+			// that its output stopped: the reason says so, so the route
+			// it is given is a shorter call, not the same one again.
+			if tc.ArgsError != "" && resp.Truncated() {
+				tc.ArgsError = argsCutPrefix + tc.ArgsError
+			}
 			if a.onToolCall != nil {
 				a.onToolCall(tc)
 			}
@@ -1086,6 +1094,10 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 		}
 	}
 }
+
+// argsCutPrefix leads the reason for unparsed arguments in a response
+// the output limit cut (finish_reason "length").
+const argsCutPrefix = "your output reached its length limit and cut this call off: "
 
 // roundStopFmt is the one sentence for a turn stopped by counting
 // rounds: which counter, and its number. Three wordings of it were live
@@ -1332,7 +1344,13 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 	// its defaults.
 	if tc.ArgsError != "" {
 		a.logRecord("tool_args_invalid", map[string]any{"name": tc.Name, "reason": tc.ArgsError})
-		return "error: " + tc.ArgsError + " — the call was not run; send it again with the arguments as one JSON object", false, false, floorRefused, nil
+		a.notify(fmt.Sprintf(a.msgs.ArgsRefusedFmt, tc.Name))
+		route := "send it again with the arguments as one JSON object"
+		if strings.HasPrefix(tc.ArgsError, argsCutPrefix) {
+			// The same call would be cut at the same place.
+			route = "send a shorter call — the same one will be cut off again"
+		}
+		return "error: " + tc.ArgsError + " — the call was not run; " + route, false, false, floorRefused, nil
 	}
 	// Operator pre-tool hooks run before the ladder (ADR-0012 §2): the
 	// org's guards exist to catch the agent's lapses deterministically,
