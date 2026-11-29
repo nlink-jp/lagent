@@ -620,12 +620,20 @@ func (a *accumulator) fold(ch streamChunk, onText, onThought func(string)) bool 
 
 func (a *accumulator) response() (*Response, error) {
 	r := &Response{Content: a.text.String(), FinishReason: a.finish}
-	for _, pc := range a.calls {
+	for i, pc := range a.calls {
 		if pc.name == "" {
 			return nil, errors.New("stream: a tool call arrived without a function name")
 		}
 		tc := ToolCall{ID: pc.id, Name: pc.name}
 		raw := strings.TrimSpace(pc.args.String())
+		if raw == "" && a.finish == "length" && i == len(a.calls)-1 {
+			// The output limit stopped the response after the call's
+			// name and before its arguments: "{}" would run the tool on
+			// its defaults, the failure ArgsError exists to prevent.
+			tc.ArgsError = "arguments are not a JSON object: the output ended before the arguments began"
+			r.ToolCalls = append(r.ToolCalls, tc)
+			continue
+		}
 		if raw == "" {
 			raw = "{}"
 		}

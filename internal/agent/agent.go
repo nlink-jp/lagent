@@ -985,7 +985,9 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 			// end of JSON input"), and the model is not otherwise told
 			// that its output stopped: the reason says so, so the route
 			// it is given is a shorter call, not the same one again.
-			if tc.ArgsError != "" && resp.Truncated() {
+			// Only the last call of a response can have been cut: an
+			// earlier one with bad JSON keeps its own reason and route.
+			if tc.ArgsError != "" && resp.Truncated() && i == len(resp.ToolCalls)-1 {
 				tc.ArgsError = argsCutPrefix + tc.ArgsError
 			}
 			if a.onToolCall != nil {
@@ -1343,12 +1345,19 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 	// arguments — the gate asked about an empty call and the tool ran on
 	// its defaults.
 	if tc.ArgsError != "" {
-		a.logRecord("tool_args_invalid", map[string]any{"name": tc.Name, "reason": tc.ArgsError})
+		cut := strings.HasPrefix(tc.ArgsError, argsCutPrefix)
+		// The record keeps the parse error as the client reported it; the
+		// cut is a field, not prose addressed to the model.
+		a.logRecord("tool_args_invalid", map[string]any{"name": tc.Name,
+			"reason": strings.TrimPrefix(tc.ArgsError, argsCutPrefix), "cut": cut})
 		a.notify(fmt.Sprintf(a.msgs.ArgsRefusedFmt, tc.Name))
 		route := "send it again with the arguments as one JSON object"
-		if strings.HasPrefix(tc.ArgsError, argsCutPrefix) {
-			// The same call would be cut at the same place.
-			route = "send a shorter call — the same one will be cut off again"
+		if cut {
+			// The same call would be cut at the same place, and "send
+			// a shorter call" invited a condensed file: a new file has
+			// no shrink guard, so the loss would go unrecorded (release
+			// review). The route keeps every byte the call was to carry.
+			route = "nothing was written. Do not drop content to make it fit: split the work into smaller calls — for a file, write_file with the first part, then edit_file to add the rest"
 		}
 		return "error: " + tc.ArgsError + " — the call was not run; " + route, false, false, floorRefused, nil
 	}

@@ -11,8 +11,10 @@
   the tool ran on its defaults. Now the hook, the gate and the tool are all
   skipped: the model reads the reason as the call's result, the operator is
   told the call was not run, and the transcript records `tool_args_invalid`.
-  When the output limit cut the response, the reason says so and asks for a
-  shorter call, since the same call would be cut again.
+  When the output limit cut the response's last call, the reason says so and
+  asks for the work to be split into smaller calls without dropping content
+  (the same call would be cut again). A call the limit cut before its
+  arguments began is refused the same way instead of running with none.
 - A call the runtime refuses before the tool runs (unparsed arguments, an
   unknown or unloaded tool, a call that names no lane, read-only) no longer
   clears a remote tool's run of identical failures, so the "same error N times

@@ -273,6 +273,33 @@ func TestChatStreamSurfacesMalformedArguments(t *testing.T) {
 	}
 }
 
+// A call the output limit stopped after its name and before any
+// arguments is refused, not run as "{}" on its defaults; an empty
+// argument string on a complete response is still "{}".
+func TestChatStreamCutBeforeArgumentsIsNotEmptyArgs(t *testing.T) {
+	for _, finish := range []string{"length", "tool_calls"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			sse(w,
+				`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"list_files","arguments":""}}]},"finish_reason":null}]}`,
+				`{"choices":[{"index":0,"delta":{},"finish_reason":"`+finish+`"}]}`,
+			)
+		}))
+		o := newTestBackend(t, srv, ProviderLMStudio)
+		resp, err := o.ChatStream(context.Background(), "", []Message{{Role: RoleUser, Content: "go"}}, nil, nil)
+		srv.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		tc := resp.ToolCalls[0]
+		if finish == "length" && (tc.Args != nil || tc.ArgsError == "") {
+			t.Errorf("a call cut before its arguments ran as empty: %+v", tc)
+		}
+		if finish != "length" && (tc.Args == nil || tc.ArgsError != "") {
+			t.Errorf("a complete call with no arguments must be {}: %+v", tc)
+		}
+	}
+}
+
 func TestChatStreamRetriesTransientBeforeAnyContent(t *testing.T) {
 	var calls int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

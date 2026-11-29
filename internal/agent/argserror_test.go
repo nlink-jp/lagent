@@ -142,17 +142,17 @@ func TestArgsErrorNoticeAndCutRoute(t *testing.T) {
 		if _, err := a.Run(context.Background(), "write it", nil); err != nil {
 			t.Fatal(err)
 		}
-		told := false
+		told := 0
 		for _, n := range notices {
 			if strings.Contains(n, "write_file was not run") {
-				told = true
+				told++
 			}
 		}
-		if !told {
-			t.Errorf("cut=%v: the operator was not told the call was not run: %v", cut, notices)
+		if told != 1 {
+			t.Errorf("cut=%v: the operator was told %d times that the call was not run, want once: %v", cut, told, notices)
 		}
 		got := mb.calls[1][len(mb.calls[1])-1].Content
-		wantCut := strings.Contains(got, "length limit") && strings.Contains(got, "shorter call")
+		wantCut := strings.Contains(got, "length limit") && strings.Contains(got, "Do not drop content")
 		if wantCut != cut {
 			t.Errorf("cut=%v: result %q", cut, got)
 		}
@@ -161,3 +161,28 @@ func TestArgsErrorNoticeAndCutRoute(t *testing.T) {
 		}
 	}
 }
+
+// Only the last call of a cut response can have been cut: an earlier
+// one with bad JSON keeps the plain route.
+func TestArgsCutRouteIsForTheLastCallOnly(t *testing.T) {
+	mb := &mockBackend{responses: []*llm.Response{
+		{ToolCalls: []llm.ToolCall{
+			{ID: "c1", Name: "write_file", ArgsError: "arguments are not a JSON object: invalid character"},
+			{ID: "c2", Name: "write_file", ArgsError: "arguments are not a JSON object: unexpected end of JSON input"},
+		}, FinishReason: "length"},
+		{Content: "ok"},
+	}}
+	a, _ := newAgent(t, mb, &approveAll{}, 5)
+	if _, err := a.Run(context.Background(), "write", nil); err != nil {
+		t.Fatal(err)
+	}
+	msgs := mb.calls[1]
+	first, last := msgs[len(msgs)-2].Content, msgs[len(msgs)-1].Content
+	if strings.Contains(first, "length limit") || !strings.Contains(first, "one JSON object") {
+		t.Errorf("the first call was given the cut route: %q", first)
+	}
+	if !strings.Contains(last, "length limit") {
+		t.Errorf("the last call was not given the cut route: %q", last)
+	}
+}
+
