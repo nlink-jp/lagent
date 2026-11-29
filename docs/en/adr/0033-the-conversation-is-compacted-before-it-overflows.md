@@ -98,7 +98,8 @@ cache. See Measurement.
      automatic compaction back on when two failures turned it off: the
      failures switched it off for that conversation only. An operator's
      own switch on the settings panel is a choice, not a give-up, and is
-     kept; turning it back on there starts the failure count over
+     kept; turning it back on there starts the failure count and its
+     one-time warnings over
      (amended 2026-11-30: restoring the configured value undid the
      choice). A compaction forgets the
      measurement too: it described the history just replaced.
