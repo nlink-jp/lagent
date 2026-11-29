@@ -238,9 +238,13 @@ type Agent struct {
 	compactFailures int  // consecutive failures; two disable auto-compaction
 	warnedNoCut     bool // "nothing safe to compact" is said once, not per round
 	warnedNoRoom    bool // so is "compaction cannot get under the threshold"
-	// autoCompactCfg is the configured setting a new session starts
-	// from; two failures turn autoCompact off for one session only.
-	autoCompactCfg bool
+	// compactGaveUp says the failures, not the operator, turned
+	// autoCompact off: /clear and a new session turn it back on, for
+	// two failures turn it off for one conversation only. An operator's
+	// own switch on the settings panel clears the mark and is kept, like
+	// every other panel edit (ADR-0033 §1, amended 2026-11-30). Guarded
+	// by mu with autoCompact.
+	compactGaveUp bool
 	// measuredPrompt is the server's prompt count for the last request
 	// that reported one, and estAtMeasure the estimate of that same
 	// request: the base the next request's size is projected from.
@@ -412,7 +416,6 @@ func New(opts Options) *Agent {
 		rulebook:  opts.Rulebook,
 
 		autoCompact:    opts.AutoCompact,
-		autoCompactCfg: opts.AutoCompact,
 		compactAtPct:   opts.CompactAtPct,
 
 		policy:    opts.Policy,
@@ -463,7 +466,7 @@ func (a *Agent) Reset() {
 	a.compactFailures = 0
 	a.warnedNoCut = false
 	a.warnedNoRoom = false
-	a.SetAutoCompact(a.autoCompactCfg)
+	a.restoreAutoCompact()
 	a.tag = guard.NewTagWithPrefix("tool_output")
 	a.mu.Lock()
 	a.epoch++
@@ -491,10 +494,10 @@ func (a *Agent) Restart(log SessionLog) {
 	a.warnedNoRoom = false
 	a.tag = guard.NewTagWithPrefix("tool_output")
 	a.pendingAtts = nil
-	a.mu.Lock()
 	// Automatic compaction turned off by failures was off "for this
-	// session"; the new one starts from the configured setting.
-	a.autoCompact = a.autoCompactCfg
+	// session"; the new one has it back. An operator's switch-off stays.
+	a.restoreAutoCompact()
+	a.mu.Lock()
 	a.epoch++
 	a.log = log
 	a.logDead = false

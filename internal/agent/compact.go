@@ -548,10 +548,33 @@ func (a *Agent) AutoCompact() bool {
 	return a.autoCompact
 }
 
-// SetAutoCompact turns automatic compaction on or off.
+// SetAutoCompact turns automatic compaction on or off (settings panel).
+// It is the operator's choice, so it replaces a switch-off the failures
+// made: the choice is kept across /clear, the give-up is not.
 func (a *Agent) SetAutoCompact(on bool) {
 	a.mu.Lock()
 	a.autoCompact = on
+	a.compactGaveUp = false
+	a.mu.Unlock()
+}
+
+// giveUpAutoCompact is the runtime's switch-off after repeated failures
+// (maxCompactFailures), marked so Reset and Restart can undo it.
+func (a *Agent) giveUpAutoCompact() {
+	a.mu.Lock()
+	a.autoCompact = false
+	a.compactGaveUp = true
+	a.mu.Unlock()
+}
+
+// restoreAutoCompact undoes giveUpAutoCompact, and nothing else: an
+// operator's own switch-off is not touched.
+func (a *Agent) restoreAutoCompact() {
+	a.mu.Lock()
+	if a.compactGaveUp {
+		a.autoCompact = true
+		a.compactGaveUp = false
+	}
 	a.mu.Unlock()
 }
 
@@ -615,7 +638,7 @@ func (a *Agent) maybeAutoCompact(ctx context.Context) {
 		a.compactFailures++
 		msg := fmt.Sprintf(a.msgs.CompactFailedFmt, err)
 		if a.compactFailures >= maxCompactFailures {
-			a.SetAutoCompact(false)
+			a.giveUpAutoCompact()
 			msg += a.msgs.CompactOffSuffix
 		}
 		a.notify(msg)

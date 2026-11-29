@@ -458,10 +458,27 @@ func TestAutoCompactGivesUpAfterRepeatedFailures(t *testing.T) {
 	if offMsg == "" {
 		t.Error("auto-compaction switched itself off without saying so")
 	}
-	// Off "for this session": a new session starts from the setting.
+	// Off "for this session": a new session has it back.
 	a.Restart(nil)
 	if !a.AutoCompact() {
 		t.Error("a new session inherited the old one's disabled auto-compaction")
+	}
+	// So does /clear, with the count and the warning forgotten.
+	a.compactFailures = maxCompactFailures
+	a.giveUpAutoCompact()
+	a.Reset()
+	if !a.AutoCompact() || a.compactFailures != 0 {
+		t.Errorf("after Reset: auto=%v failures=%d, want on and 0", a.AutoCompact(), a.compactFailures)
+	}
+	// The operator's own switch-off on the panel is a choice, not a
+	// give-up, and is kept like every other panel edit (ADR-0033 §1,
+	// amended 2026-11-30): /clear used to turn it back on.
+	a.giveUpAutoCompact()
+	a.SetAutoCompact(false)
+	a.Restart(nil)
+	a.Reset()
+	if a.AutoCompact() {
+		t.Error("/clear turned on automatic compaction the operator had turned off")
 	}
 }
 
@@ -658,7 +675,7 @@ func TestASecondCompactionReadsTheFirstSummary(t *testing.T) {
 
 // A compaction that worked — by hand included — ends a run of failures
 // and drops the size base it no longer describes; /clear starts the
-// compaction state over, the configured switch included.
+// compaction state over, the switch the failures turned off included.
 func TestCompactAndResetClearTheFailureState(t *testing.T) {
 	mb := &mockBackend{responses: []*llm.Response{{Content: "SUMMARY"}}}
 	a := compactingAgent(t, mb, 100_000, 5, nil)
@@ -673,7 +690,7 @@ func TestCompactAndResetClearTheFailureState(t *testing.T) {
 			a.compactFailures, a.warnedNoCut, a.warnedNoRoom, a.measuredPrompt)
 	}
 	a.compactFailures, a.warnedNoCut = 1, true
-	a.SetAutoCompact(false)
+	a.giveUpAutoCompact()
 	a.Reset()
 	if a.compactFailures != 0 || a.warnedNoCut || !a.AutoCompact() {
 		t.Errorf("after /clear: failures=%d noCut=%v auto=%v", a.compactFailures, a.warnedNoCut, a.AutoCompact())

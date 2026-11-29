@@ -7,7 +7,7 @@
 | Binds | lagent |
 | Decision makers | nlink-jp maintainers |
 | Triggered by | Operator report: a lagent session on another machine failed with a context-overflow error. RFP Phase 2 lists compaction, to be designed after measuring the cost of discarding the server's cache, and the plan took it up once a real session needed it; this is that session |
-| Amended | 2026-11-01 (ADR-0034): the retained tail is bounded by size as well as count, and §6 is judged on the cut the summariser actually reads up to. The Consequences line that relied on ADR-0029 to keep one round small did not hold on a local window: one round of four whole-file reads reached 113 % of it |
+| Amended | 2026-11-01 (ADR-0034): the retained tail is bounded by size as well as count, and §6 is judged on the cut the summariser actually reads up to. The Consequences line that relied on ADR-0029 to keep one round small did not hold on a local window: one round of four whole-file reads reached 113 % of it. 2026-11-30: what `/clear` and a new session restore is the switch the failures turned off, not the configured value — an operator's own switch-off on the settings panel is kept, like every other panel edit (§1; aligned with gem-agent #6) |
 | Relates to | gem-agent ADR-0006 (compaction), gem-agent ADR-0021 §1/§3 (clear records, dead transcript), gem-agent ADR-0051 (the summary's re-read warning), gem-agent ADR-0057 (usage records), ADR-0003 and ADR-0013 (the session-facts message), ADR-0004 (`mcp_load` adds a server's schemas to the tool list), ADR-0029 (bounded tool output) |
 
 ## Context
@@ -94,9 +94,11 @@ cache. See Measurement.
    - `/clear` (`Reset`), a new session (`Restart`) and a restore
      (`SetHistory`) forget the size measurements and the
      "already compacted at this size" mark; `/clear` and a new session
-     also forget the failure count and the one-time warnings, and start
-     from the configured `auto_compact` again — two failures turned it
-     off for that conversation only. A compaction forgets the
+     also forget the failure count and the one-time warnings, and turn
+     automatic compaction back on when two failures turned it off — for
+     that conversation only. An operator's own switch on the settings
+     panel is a choice, not a give-up, and is kept (amended 2026-11-30:
+     restoring the configured value undid it). A compaction forgets the
      measurement too: it described the history just replaced.
 
 2. **The session facts cross the cut verbatim.** The latest
