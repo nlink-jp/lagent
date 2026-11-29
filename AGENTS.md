@@ -622,6 +622,11 @@ answers.
   before `isFacts`); the first judgment waits once for the window
   (`awaitWindow`); a `compaction` record carries `before`, which the
   loader checks instead of refusing on any earlier unreadable line.
+  Two failures switch automatic compaction off for the conversation only
+  (`giveUpAutoCompact` marks `compactGaveUp`; `/clear` undoes just that),
+  while an operator's panel switch-off is kept; turning it back on in the
+  panel leaves `compactRearmed` for the agent goroutine, which owns the
+  failure count (it is not under `mu`).
 - **One round is bounded by the window** (ADR-0034,
   `internal/agent/roundbudget.go`, `internal/tools/allot.go`). Before
   each tool call the runtime allots bytes from the round's budget

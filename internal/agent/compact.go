@@ -553,9 +553,22 @@ func (a *Agent) AutoCompact() bool {
 // made: the choice is kept across /clear, the give-up is not.
 func (a *Agent) SetAutoCompact(on bool) {
 	a.mu.Lock()
+	if on && !a.autoCompact {
+		a.compactRearmed = true
+	}
 	a.autoCompact = on
 	a.compactGaveUp = false
 	a.mu.Unlock()
+}
+
+// takeRearm reports, once, that the operator turned automatic
+// compaction back on since the agent goroutine last looked.
+func (a *Agent) takeRearm() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	r := a.compactRearmed
+	a.compactRearmed = false
+	return r
 }
 
 // giveUpAutoCompact is the runtime's switch-off after repeated failures
@@ -584,6 +597,14 @@ func (a *Agent) restoreAutoCompact() {
 // the summariser had a bad minute is worse than a turn that runs on a
 // full context.
 func (a *Agent) maybeAutoCompact(ctx context.Context) {
+	if a.takeRearm() {
+		// Turned back on by the operator: the failures that turned it
+		// off are not counted against the new attempt, or one failure
+		// would turn it off again.
+		a.compactFailures = 0
+		a.warnedNoCut = false
+		a.warnedNoRoom = false
+	}
 	if !a.AutoCompact() {
 		return
 	}

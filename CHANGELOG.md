@@ -11,11 +11,12 @@
   the tool ran on its defaults. Now neither runs; the model reads the reason
   as the call's result and the transcript records `tool_args_invalid`.
 - Automatic compaction switched off on the settings panel stays off after
-  `/clear` and in a new session. Both restored the configured
-  `[agent].auto_compact`, which undid the operator's choice while every
-  other panel edit is kept. They now undo only the switch-off that repeated
-  compaction failures made (ADR-0033 §1, amended; the same rule as
-  gem-agent).
+  `/clear` (which starts a new session). `/clear` restored the configured
+  `[agent].auto_compact`, which undid the operator's choice while every other
+  panel edit is kept. It now undoes only the switch-off that repeated
+  compaction failures made, and turning it back on in the panel starts the
+  failure count over — before, one more failure turned it off again
+  (ADR-0033 §1, amended; the same rule as gem-agent).
 
 ## [0.34.1] - 2026-11-28
 

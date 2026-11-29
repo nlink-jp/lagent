@@ -245,6 +245,12 @@ type Agent struct {
 	// every other panel edit (ADR-0033 §1, amended 2026-11-30). Guarded
 	// by mu with autoCompact.
 	compactGaveUp bool
+	// compactRearmed says the operator turned automatic compaction on
+	// from off: the failures counted before no longer apply, so the
+	// agent goroutine starts the count over at its next check. The count
+	// itself is the agent goroutine's, so the panel only leaves this
+	// mark (guarded by mu).
+	compactRearmed bool
 	// measuredPrompt is the server's prompt count for the last request
 	// that reported one, and estAtMeasure the estimate of that same
 	// request: the base the next request's size is projected from.
@@ -415,8 +421,8 @@ func New(opts Options) *Agent {
 		riskModel: opts.RiskModel,
 		rulebook:  opts.Rulebook,
 
-		autoCompact:    opts.AutoCompact,
-		compactAtPct:   opts.CompactAtPct,
+		autoCompact:  opts.AutoCompact,
+		compactAtPct: opts.CompactAtPct,
 
 		policy:    opts.Policy,
 		advertise: opts.Advertise,

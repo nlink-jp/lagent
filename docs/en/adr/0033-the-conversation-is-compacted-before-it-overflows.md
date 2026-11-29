@@ -95,10 +95,12 @@ cache. See Measurement.
      (`SetHistory`) forget the size measurements and the
      "already compacted at this size" mark; `/clear` and a new session
      also forget the failure count and the one-time warnings, and turn
-     automatic compaction back on when two failures turned it off — for
-     that conversation only. An operator's own switch on the settings
-     panel is a choice, not a give-up, and is kept (amended 2026-11-30:
-     restoring the configured value undid it). A compaction forgets the
+     automatic compaction back on when two failures turned it off: the
+     failures switched it off for that conversation only. An operator's
+     own switch on the settings panel is a choice, not a give-up, and is
+     kept; turning it back on there starts the failure count over
+     (amended 2026-11-30: restoring the configured value undid the
+     choice). A compaction forgets the
      measurement too: it described the history just replaced.
 
 2. **The session facts cross the cut verbatim.** The latest
