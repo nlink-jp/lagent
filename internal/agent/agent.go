@@ -1315,14 +1315,14 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 			// drew the line.
 			a.logRecord("tool_excluded", map[string]any{"name": tc.Name})
 		}
-		return fmt.Sprintf("error: unknown tool %q", tc.Name), false, false, floorRan, nil
+		return fmt.Sprintf("error: unknown tool %q", tc.Name), false, false, floorRefused, nil
 	}
 	// Registered but not advertised: the model was never given this
 	// tool's schema, so the call is a guess, and a guessed call must
 	// not reach a server. Refused before any gate, with the route.
 	if a.advertise != nil && !a.advertise(tc.Name) {
 		a.logRecord("tool_not_advertised", map[string]any{"name": tc.Name})
-		return fmt.Sprintf("error: tool %q is not in your tool list yet — its MCP server is not loaded; call mcp_load with the server name (the runtime facts list the servers), then call the tool", tc.Name), false, false, floorRan, nil
+		return fmt.Sprintf("error: tool %q is not in your tool list yet — its MCP server is not loaded; call mcp_load with the server name (the runtime facts list the servers), then call the tool", tc.Name), false, false, floorRefused, nil
 	}
 	// Arguments the client could not parse (llm.ToolCall.ArgsError) are
 	// the model's fault, and the model is the one told: no hook, no
@@ -1332,7 +1332,7 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 	// its defaults.
 	if tc.ArgsError != "" {
 		a.logRecord("tool_args_invalid", map[string]any{"name": tc.Name, "reason": tc.ArgsError})
-		return "error: " + tc.ArgsError + " — the call was not run; send it again with the arguments as one JSON object", false, false, floorRan, nil
+		return "error: " + tc.ArgsError + " — the call was not run; send it again with the arguments as one JSON object", false, false, floorRefused, nil
 	}
 	// Operator pre-tool hooks run before the ladder (ADR-0012 §2): the
 	// org's guards exist to catch the agent's lapses deterministically,
@@ -1361,7 +1361,7 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 		// Refused before any gate: a call that names no lane is not a
 		// read-lane call to run unasked, nor a write-lane call to
 		// prompt about (review F7).
-		return "error: " + d.Invalid.Error(), false, false, floorRan, nil
+		return "error: " + d.Invalid.Error(), false, false, floorRefused, nil
 	}
 	if d.OverCeiling {
 		// The ceiling is not an escalation: the gate can be answered by
@@ -1398,7 +1398,7 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 			// that ever printed, and in the TUI, where the operator saw
 			// the model retry with nothing said (independent review).
 			a.notify(fmt.Sprintf(a.msgs.CeilingRefusedAgainFmt, tc.Name))
-			return refused, false, false, floorRan, nil
+			return refused, false, false, floorRefused, nil
 		}
 		_, purpose := a.Describe(tc)
 		ok, denyReason := a.gate.ApproveLift(tc.Name, a.approvalDetail(tc), purpose, a.ceilingPrompt(d, tc))
@@ -1406,9 +1406,9 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 			a.liftDeclined = true
 			record("refused")
 			if denyReason != "" {
-				return refused + ". " + denyReason, false, false, floorRan, nil
+				return refused + ". " + denyReason, false, false, floorRefused, nil
 			}
-			return refused, false, false, floorRan, nil
+			return refused, false, false, floorRefused, nil
 		}
 		// The ceiling only. The watcher the operator armed stays armed,
 		// so a later read-only request is caught the same way the first
@@ -1634,6 +1634,13 @@ const (
 	floorRan floorState = iota
 	floorInterrupted
 	floorAbandoned
+	// floorRefused: the runtime answered before the tool's Run was
+	// reached (an unknown or unloaded name, unparsed arguments, a call
+	// that names no lane, the ceiling). The call is not an outcome of the
+	// tool, so it is not "ran" — before this state those refusals
+	// reported floorRan, and one between two identical failures of a
+	// remote tool cleared that tool's fault streak (release review).
+	floorRefused
 )
 
 // abandonGrace is how long the floor waits, after the turn's context

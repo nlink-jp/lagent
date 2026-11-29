@@ -90,3 +90,26 @@ func TestArgsErrorIsReturnedNotRun(t *testing.T) {
 		t.Errorf("the refusal is not in the transcript as the call's result: %v", log.kinds)
 	}
 }
+
+// A call the runtime answers before Run is not a run of the tool: it
+// leaves a remote tool's fault streak alone (release review — an
+// unparsed or unknown call between two identical server failures used
+// to clear the streak) and keeps the attach branches shut.
+func TestRefusedBeforeRunIsNotRan(t *testing.T) {
+	a, _ := newAgent(t, &mockBackend{}, &approveAll{}, 5)
+	for _, tc := range []llm.ToolCall{
+		{ID: "a", Name: "write_file", ArgsError: "arguments are not a JSON object: x"},
+		{ID: "b", Name: "no_such_tool", Args: map[string]any{}},
+	} {
+		a.mcpFaults = map[string]*mcpFault{tc.Name: {text: "server down", count: 2}}
+		_, _, ran, remote := a.execCall(context.Background(), tc)
+		if ran || remote != nil {
+			t.Errorf("%s: ran=%v remote=%v, want a refusal that did not run", tc.Name, ran, remote)
+		}
+		a.remoteFault(tc.Name, remote, ran, 1)
+		if f := a.mcpFaults[tc.Name]; f == nil || f.count != 2 {
+			t.Errorf("%s: the refusal cleared the fault streak: %+v", tc.Name, f)
+		}
+	}
+}
+

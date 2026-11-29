@@ -10,6 +10,10 @@
   arguments: the pre-tool hook and the approval gate saw an empty call and
   the tool ran on its defaults. Now neither runs; the model reads the reason
   as the call's result and the transcript records `tool_args_invalid`.
+- A call the runtime refuses before the tool runs (unparsed arguments, an
+  unknown or unloaded tool, a call that names no lane, read-only) no longer
+  clears a remote tool's run of identical failures, so the "same error N times
+  in a row" note is not delayed by an unrelated refusal.
 - Automatic compaction switched off on the settings panel stays off after
   `/clear` (which starts a new session). `/clear` restored the configured
   `[agent].auto_compact`, which undid the operator's choice while every other
