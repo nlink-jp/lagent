@@ -627,6 +627,13 @@ answers.
   while an operator's panel switch-off is kept; turning it back on in the
   panel leaves `compactRearmed` for the agent goroutine, which owns the
   failure count (it is not under `mu`).
+- **An empty argument string is `{}` except on a cut last call**
+  (`internal/llm/openai.go`): when the response finished on `length`,
+  the last call with no argument text gets `llm.ArgsNotBegun` instead, so
+  the tool does not run on its defaults. `argsRoute` keys on that exact
+  text and on `argsCutPrefix` to choose what the model is told; a new
+  file-writing tool needs its own case there (a generic "split it" route
+  can tell a model to overwrite).
 - **A refusal the runtime makes itself before Run returns `floorRefused`**, never `floorRan` (a gate or pre-tool hook denial keeps `floorRan` and is kept out of `ran` by its own `denied`/`hookDenied` flag):
   `ran` feeds the remote-fault ledger and the attach branches, and a
   refusal reported as a run cleared a remote tool's failure streak. A new

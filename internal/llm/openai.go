@@ -630,7 +630,7 @@ func (a *accumulator) response() (*Response, error) {
 			// The output limit stopped the response after the call's
 			// name and before its arguments: "{}" would run the tool on
 			// its defaults, the failure ArgsError exists to prevent.
-			tc.ArgsError = "arguments are not a JSON object: the output ended before the arguments began"
+			tc.ArgsError = ArgsNotBegun
 			r.ToolCalls = append(r.ToolCalls, tc)
 			continue
 		}

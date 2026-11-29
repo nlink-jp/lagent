@@ -300,6 +300,33 @@ func TestChatStreamCutBeforeArgumentsIsNotEmptyArgs(t *testing.T) {
 	}
 }
 
+// Only the last call of a cut response can have been cut before its
+// arguments: an earlier call with an empty argument string is complete.
+func TestChatStreamCutBeforeArgumentsIsTheLastCallOnly(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sse(w,
+			`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"list_files","arguments":""}}]},"finish_reason":null}]}`,
+			`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"b","function":{"name":"list_tree","arguments":""}}]},"finish_reason":null}]}`,
+			`{"choices":[{"index":0,"delta":{},"finish_reason":"length"}]}`,
+		)
+	}))
+	defer srv.Close()
+	o := newTestBackend(t, srv, ProviderLMStudio)
+	resp, err := o.ChatStream(context.Background(), "", []Message{{Role: RoleUser, Content: "go"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.ToolCalls) != 2 {
+		t.Fatalf("calls = %+v", resp.ToolCalls)
+	}
+	if first := resp.ToolCalls[0]; first.Args == nil || first.ArgsError != "" {
+		t.Errorf("an earlier complete call was refused: %+v", first)
+	}
+	if last := resp.ToolCalls[1]; last.ArgsError != ArgsNotBegun {
+		t.Errorf("the last call was not marked cut: %+v", last)
+	}
+}
+
 func TestChatStreamRetriesTransientBeforeAnyContent(t *testing.T) {
 	var calls int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

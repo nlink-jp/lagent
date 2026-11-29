@@ -984,8 +984,8 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 			// limit cut are almost always the cut itself ("unexpected
 			// end of JSON input"), and the model is not otherwise told
 			// that its output stopped: the reason says so, so the route
-			// it is given is a shorter call, not the same one again.
-			// Only the last call of a response can have been cut: an
+			// it is given (argsRoute) splits the work rather than
+			// repeating the call. Only the last call of a response can have been cut: an
 			// earlier one with bad JSON keeps its own reason and route.
 			if tc.ArgsError != "" && resp.Truncated() && i == len(resp.ToolCalls)-1 {
 				tc.ArgsError = argsCutPrefix + tc.ArgsError
@@ -1100,6 +1100,31 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 // argsCutPrefix leads the reason for unparsed arguments in a response
 // the output limit cut (finish_reason "length").
 const argsCutPrefix = "your output reached its length limit and cut this call off: "
+
+// argsRoute is what the model is told to do after its arguments did not
+// parse. A cut call would be cut at the same place again, and "send a
+// shorter call" invited a condensed file — a new file has no shrink
+// guard, so the loss would go unrecorded — so the routes for a cut keep
+// every byte the call was to carry, and name the tool that fits: telling
+// a cut edit_file to write_file its first part would replace the whole
+// existing file (release review). A call cut before its arguments began
+// lost the budget to the text before it, not to its own size.
+func argsRoute(name, reason string) string {
+	if !strings.HasPrefix(reason, argsCutPrefix) {
+		return "send it again with the arguments as one JSON object"
+	}
+	if strings.HasSuffix(reason, llm.ArgsNotBegun) {
+		return "nothing was run. The limit was spent before this call began: send it again with less text before it"
+	}
+	switch name {
+	case "edit_file":
+		return "nothing was changed. Do not drop content to make it fit: split the change into several smaller edit_file calls"
+	case "write_file":
+		return "nothing was written. Do not drop content to make it fit: write the first part with write_file, then add each further part with edit_file (replace the file's last lines with those lines followed by the next part)"
+	default:
+		return "nothing was run. Do not drop content to make it fit: split the work into smaller calls"
+	}
+}
 
 // roundStopFmt is the one sentence for a turn stopped by counting
 // rounds: which counter, and its number. Three wordings of it were live
@@ -1351,15 +1376,7 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 		a.logRecord("tool_args_invalid", map[string]any{"name": tc.Name,
 			"reason": strings.TrimPrefix(tc.ArgsError, argsCutPrefix), "cut": cut})
 		a.notify(fmt.Sprintf(a.msgs.ArgsRefusedFmt, tc.Name))
-		route := "send it again with the arguments as one JSON object"
-		if cut {
-			// The same call would be cut at the same place, and "send
-			// a shorter call" invited a condensed file: a new file has
-			// no shrink guard, so the loss would go unrecorded (release
-			// review). The route keeps every byte the call was to carry.
-			route = "nothing was written. Do not drop content to make it fit: split the work into smaller calls — for a file, write_file with the first part, then edit_file to add the rest"
-		}
-		return "error: " + tc.ArgsError + " — the call was not run; " + route, false, false, floorRefused, nil
+		return "error: " + tc.ArgsError + " — the call was not run; " + argsRoute(tc.Name, tc.ArgsError), false, false, floorRefused, nil
 	}
 	// Operator pre-tool hooks run before the ladder (ADR-0012 §2): the
 	// org's guards exist to catch the agent's lapses deterministically,

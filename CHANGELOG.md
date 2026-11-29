@@ -13,8 +13,11 @@
   told the call was not run, and the transcript records `tool_args_invalid`.
   When the output limit cut the response's last call, the reason says so and
   asks for the work to be split into smaller calls without dropping content
-  (the same call would be cut again). A call the limit cut before its
-  arguments began is refused the same way instead of running with none.
+  (the same call would be cut again), naming the tool that fits: a cut
+  `write_file` writes its first part and adds the rest with `edit_file`, a
+  cut `edit_file` becomes several smaller ones. A call the limit cut before
+  its arguments began is refused instead of running with none, and is asked
+  to come with less text before it.
 - A call the runtime refuses before the tool runs (unparsed arguments, an
   unknown or unloaded tool, a call that names no lane, read-only) no longer
   clears a remote tool's run of identical failures, so the "same error N times

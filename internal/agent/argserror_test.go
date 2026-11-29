@@ -216,4 +216,55 @@ func TestOtherRefusalsBeforeRunAreNotRan(t *testing.T) {
 		check(t, a, call) // the lift is asked and declined
 		check(t, a, call) // declined already this turn: refused unasked
 	})
+	t.Run("ceiling, declined with a reason", func(t *testing.T) {
+		a, _ := newAgent(t, &mockBackend{}, &denyWithReasonGate{reason: "not now"}, 5)
+		a.SetReadOnly(true, "operator")
+		check(t, a, llm.ToolCall{ID: "w", Name: "write_file", Args: map[string]any{"path": "x.txt", "content": "data"}})
+	})
+}
+
+// The route after unparsed arguments fits the tool and the cut: a cut
+// edit_file is never told to write_file (that replaces the whole file),
+// and a call cut before its arguments began is told to spend less text
+// before it, not to split itself.
+func TestArgsRouteFitsTheToolAndTheCut(t *testing.T) {
+	cut := argsCutPrefix + "arguments are not a JSON object: unexpected end of JSON input"
+	for _, c := range []struct{ name, reason, want, not string }{
+		{"write_file", "arguments are not a JSON object: invalid character", "one JSON object", "length"},
+		{"write_file", cut, "write the first part with write_file", "smaller edit_file"},
+		{"edit_file", cut, "several smaller edit_file calls", "write_file"},
+		{"mcp__x__y", cut, "split the work into smaller calls", "write_file"},
+		{"list_files", argsCutPrefix + llm.ArgsNotBegun, "less text before it", "split"},
+	} {
+		got := argsRoute(c.name, c.reason)
+		if !strings.Contains(got, c.want) || strings.Contains(got, c.not) {
+			t.Errorf("%s / %q: route %q, want %q and not %q", c.name, c.reason, got, c.want, c.not)
+		}
+	}
+}
+
+// The transcript record keeps the client's parse error and the cut as a
+// field, never the sentence addressed to the model.
+func TestArgsRecordKeepsTheReasonFactual(t *testing.T) {
+	const reason = "arguments are not a JSON object: unexpected end of JSON input"
+	mb := &mockBackend{responses: []*llm.Response{
+		{ToolCalls: []llm.ToolCall{{ID: "c1", Name: "write_file", ArgsError: reason}}, FinishReason: "length"},
+		{Content: "ok"},
+	}}
+	a, _ := newAgent(t, mb, &approveAll{}, 5)
+	log := &capturingLog{}
+	a.log = log
+	if _, err := a.Run(context.Background(), "write", nil); err != nil {
+		t.Fatal(err)
+	}
+	for i, k := range log.kinds {
+		if k == "tool_args_invalid" {
+			d := log.data[i].(map[string]any)
+			if d["reason"] != reason || d["cut"] != true {
+				t.Errorf("record = %v, want the bare reason and cut=true", d)
+			}
+			return
+		}
+	}
+	t.Errorf("no tool_args_invalid record: %v", log.kinds)
 }

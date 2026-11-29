@@ -39,6 +39,12 @@ type ToolCall struct {
 	ArgsError string `json:"args_error,omitempty"`
 }
 
+// ArgsNotBegun is the ArgsError of a last call that a response cut by
+// the output limit (finish_reason "length") stopped after its name and
+// before any argument text: parsing it as "{}" would run the tool on its
+// defaults. The executor keys its route on this exact text.
+const ArgsNotBegun = "arguments are not a JSON object: the output ended before the arguments began"
+
 // Attachment is file or directory content pulled in by an @-reference.
 // It is stored apart from Content because it is untrusted data: the
 // agent wraps it in the turn's nonce tag, exactly like a tool result.
