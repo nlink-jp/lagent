@@ -25,8 +25,8 @@
   panel edit is kept. It now undoes only the switch-off that repeated
   compaction failures made, and turning it back on in the panel starts the
   failure count and its one-time warnings over — before, one more failure
-  turned it off again. A give-up that lands while the operator is turning it
-  back on no longer overrides them
+  turned it off again. A give-up that lands while the operator is switching
+  it, on or off, no longer overrides them
   (ADR-0033 §1, amended; the same rule as gem-agent).
 
 ## [0.34.1] - 2026-11-28
