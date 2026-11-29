@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.34.2] - 2026-11-30
+
 ### Fixed
 
 - A tool call whose arguments were not a JSON object is answered with the
