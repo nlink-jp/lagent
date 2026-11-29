@@ -1315,6 +1315,16 @@ func (a *Agent) execCallInner(ctx context.Context, tc llm.ToolCall) (result stri
 		a.logRecord("tool_not_advertised", map[string]any{"name": tc.Name})
 		return fmt.Sprintf("error: tool %q is not in your tool list yet — its MCP server is not loaded; call mcp_load with the server name (the runtime facts list the servers), then call the tool", tc.Name), false, false, floorRan, nil
 	}
+	// Arguments the client could not parse (llm.ToolCall.ArgsError) are
+	// the model's fault, and the model is the one told: no hook, no
+	// approval and no tool sees a call whose Args is nil because the
+	// text was not a JSON object. Without this the call went on with no
+	// arguments — the gate asked about an empty call and the tool ran on
+	// its defaults.
+	if tc.ArgsError != "" {
+		a.logRecord("tool_args_invalid", map[string]any{"name": tc.Name, "reason": tc.ArgsError})
+		return "error: " + tc.ArgsError + " — the call was not run; send it again with the arguments as one JSON object", false, false, floorRan, nil
+	}
 	// Operator pre-tool hooks run before the ladder (ADR-0012 §2): the
 	// org's guards exist to catch the agent's lapses deterministically,
 	// so nothing downstream may overrule a deny.

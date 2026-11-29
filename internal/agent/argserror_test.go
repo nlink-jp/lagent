@@ -1,0 +1,92 @@
+package agent
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nlink-jp/lagent/internal/llm"
+	"github.com/nlink-jp/lagent/internal/session"
+	"github.com/nlink-jp/lagent/internal/tools"
+)
+
+// TestArgsErrorIsReturnedNotRun pins the contract llm.ToolCall.ArgsError
+// states: a call whose arguments were not a JSON object reaches neither
+// the pre-tool hook, the approval gate nor the tool; the model reads the
+// reason as the call's result, and the transcript records both the
+// refusal and that result.
+func TestArgsErrorIsReturnedNotRun(t *testing.T) {
+	const reason = "arguments are not a JSON object: unexpected end of JSON input"
+	mb := &mockBackend{responses: []*llm.Response{
+		{ToolCalls: []llm.ToolCall{{ID: "c1", Name: "write_file", ArgsError: reason}}},
+		{Content: "ok"},
+	}}
+	reg, err := tools.New(t.TempDir(),
+		func(ctx context.Context, command string) *exec.Cmd {
+			return exec.CommandContext(ctx, "/bin/bash", "-c", command)
+		}, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gate := &approveAll{}
+	hookCalls := 0
+	log := &capturingLog{}
+	a := New(Options{
+		Backend: mb, Registry: reg, Gate: gate, Log: log,
+		System: "test system", MaxTurns: 5,
+		PreToolHook: func(ctx context.Context, name string, args map[string]any) (bool, string) {
+			hookCalls++
+			return false, ""
+		},
+	})
+	if _, err := a.Run(context.Background(), "write it", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(gate.asked) != 0 {
+		t.Errorf("the gate was asked about a call with unparsed arguments: %v", gate.asked)
+	}
+	if hookCalls != 0 {
+		t.Errorf("the pre-tool hook ran %d times for a call with unparsed arguments", hookCalls)
+	}
+	entries, err := os.ReadDir(reg.ProjectDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("the tool ran: project holds %v", entries)
+	}
+
+	if len(mb.calls) < 2 {
+		t.Fatalf("the model was not asked again after the refused call")
+	}
+	toolMsg := mb.calls[1][len(mb.calls[1])-1]
+	if toolMsg.Role != llm.RoleTool || toolMsg.ToolCallID != "c1" || !strings.Contains(toolMsg.Content, reason) {
+		t.Errorf("the reason did not reach the model as the call's result: %+v", toolMsg)
+	}
+	if toolMsg.Denial {
+		t.Error("a malformed call is not a gate denial; it must ship wrapped like any result")
+	}
+
+	var refused, recorded bool
+	for i, k := range log.kinds {
+		switch k {
+		case "tool_args_invalid":
+			d, _ := log.data[i].(map[string]any)
+			refused = d["name"] == "write_file" && d["reason"] == reason
+		case session.KindMessage:
+			if m, ok := log.data[i].(llm.Message); ok && m.Role == llm.RoleTool && strings.Contains(m.Content, reason) {
+				recorded = true
+			}
+		}
+	}
+	if !refused {
+		t.Errorf("no tool_args_invalid record: %v", log.kinds)
+	}
+	if !recorded {
+		t.Errorf("the refusal is not in the transcript as the call's result: %v", log.kinds)
+	}
+}

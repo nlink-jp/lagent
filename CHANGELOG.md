@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A tool call whose arguments were not a JSON object is answered with the
+  reason and not run (#2). The client recorded the parse error in
+  `ToolCall.ArgsError` but nothing read it, so the call went on with no
+  arguments: the pre-tool hook and the approval gate saw an empty call and
+  the tool ran on its defaults. Now neither runs; the model reads the reason
+  as the call's result and the transcript records `tool_args_invalid`.
+
 ## [0.34.1] - 2026-11-28
 
 ### Changed
