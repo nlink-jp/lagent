@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A server's `instructions` stay on its catalog line (#3). The catalog in
+  the runtime-facts message quoted the first sentence as written, and a
+  sentence ends only at ". ", so instructions with newlines became several
+  lines of the message the model reads as the runtime's own — a server
+  could write a catalog entry or a note of its own there. The text is now
+  folded to one line before the sentence is taken (whitespace runs become
+  one space; control and format runes are dropped), and the sentence is
+  quoted as the server's: `— the server says: "…"` (ADR-0004 §1, amended).
+
 ### Changed
 
 - `make lint` (and so `make check`) now fails on a file `gofmt` would

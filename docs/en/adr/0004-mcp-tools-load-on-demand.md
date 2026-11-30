@@ -7,6 +7,7 @@
 | Binds | lagent |
 | Decision makers | nlink-jp maintainers |
 | Triggered by | After ADR-0003 the prefix cache survives a new session, but the first session after a server restart still pays the whole tool block: 243 MCP tools, 60,097 tokens, about two minutes on the reference machine — and a 26B model choosing among 243 schemas is a measurement nobody has made |
+| Amended | 2026-11-30: the server's sentence is folded to one line and quoted as the server's words (§1; #3) — a newline in it wrote lines of its own into the facts message |
 
 ## Context
 
@@ -44,7 +45,11 @@ loaded. The model sees:
 1. **A catalog, in the runtime-facts message** (ADR-0003's lane, not
    the system prompt): one line per connected server — its name, its
    tool count and tool names, and the first sentence of the
-   `instructions` it published at `initialize`, clipped. The catalog is
+   `instructions` it published at `initialize`, clipped, folded to one
+   line (whitespace runs become one space; control and format runes are
+   dropped) and quoted as the server's words: `— the server says: "…"`.
+   The facts message is read as the runtime's own, and a newline let a
+   server's text leave its line there (#3). The catalog is
    session state (which servers came up), which is exactly what the
    facts message carries; the system prompt and the advertised tool
    block stay byte-identical whatever the MCP configuration.

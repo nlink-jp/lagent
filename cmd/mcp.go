@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/nlink-jp/lagent/internal/config"
 	"github.com/nlink-jp/lagent/internal/mcp"
@@ -212,7 +213,8 @@ func (inv mcpInventory) summaryLinesWith(loaded func(server string) bool) []stri
 // catalogLines renders the connected servers for the runtime-facts
 // message (ADR-0004): one line per server that registered tools — its
 // name, its tool names, and the first sentence of what it said about
-// itself — followed by the trigger. adv says which are already
+// itself, folded to one line and quoted as the server's words (§1,
+// amended for #3) — followed by the trigger. adv says which are already
 // advertised, so the line does not send the model to load a server
 // whose tools it can see.
 func (inv mcpInventory) catalogLines(adv *mcpAdvertiser) []string {
@@ -229,8 +231,8 @@ func (inv mcpInventory) catalogLines(adv *mcpAdvertiser) []string {
 			continue
 		}
 		line := fmt.Sprintf("  - %s (%d tools: %s)", name, len(fns), strings.Join(fns, ", "))
-		if first := firstSentence(inv.instructions[name]); first != "" {
-			line += " — " + clipRunes(first, catalogSentenceCap)
+		if first := firstSentence(oneLine(inv.instructions[name])); first != "" {
+			line += fmt.Sprintf(" — the server says: %q", clipRunes(first, catalogSentenceCap))
 		}
 		if adv != nil && adv.Loaded(name) {
 			line += " [loaded: its tools are available now]"
@@ -246,6 +248,27 @@ func (inv mcpInventory) catalogLines(adv *mcpAdvertiser) []string {
 
 // catalogSentenceCap bounds the quoted sentence, in runes.
 const catalogSentenceCap = 200
+
+// oneLine reduces a server's text to one line of printable runes: every
+// run of whitespace, a newline included, becomes one space, and control
+// and format runes are dropped. The catalog line rides the runtime-facts
+// message, which the model reads as the runtime's own words; a server's
+// text carrying a newline left its line there and could stand as a
+// catalog entry or a note of its own (#3). The instructions cap bounds the
+// length, not the shape. firstSentence ends a sentence only at ". ", so
+// this runs first.
+func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case unicode.IsControl(r), unicode.Is(unicode.Cf, r):
+			return -1
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
+}
 
 // warnUnmatched names every exclude entry that did no work, with its own
 // remedy (gem-agent ADR-0077 §2). Checked against the whole inventory because a
