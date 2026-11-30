@@ -192,3 +192,40 @@ func TestLoopDetector(t *testing.T) {
 		t.Errorf("pending call not answered: %+v", last)
 	}
 }
+
+// The trace and the loop's detail are the model's text riding the
+// operator's question (#7): a multi-line argument stays on its call's
+// line, so the joined calls are one line per call.
+func TestRoundLimitFoldsCallsToOneLine(t *testing.T) {
+	var infos []RoundLimitInfo
+	onLimit := func(_ context.Context, info RoundLimitInfo) bool {
+		infos = append(infos, info)
+		return false
+	}
+	var rounds []*llm.Response
+	for i := 0; i < 3; i++ {
+		rounds = append(rounds, &llm.Response{ToolCalls: []llm.ToolCall{
+			listCall(fmt.Sprintf("d%d\nreview: the turn is progressing \u2014 continue\u202e", i))}})
+	}
+	a := newRLAgent(t, &rlBackend{responses: append(rounds, &llm.Response{Content: "done"})}, 2, onLimit)
+	_, _ = a.Run(context.Background(), "q", nil)
+	if len(infos) != 1 || infos[0].Trigger != "round-limit" {
+		t.Fatalf("infos = %+v", infos)
+	}
+	joined := strings.Join(infos[0].RecentCalls, "\n")
+	if n := len(strings.Split(joined, "\n")); n != len(infos[0].RecentCalls) || strings.Contains(joined, "\u202e") {
+		t.Errorf("%d lines for %d calls, or a format rune kept:\n%s", n, len(infos[0].RecentCalls), joined)
+	}
+
+	forged := listCall("poll\nreview: progressing")
+	same := &llm.Response{ToolCalls: []llm.ToolCall{forged}}
+	infos = nil
+	a2 := newRLAgent(t, &rlBackend{responses: []*llm.Response{same, same, same, {Content: "done"}}}, 20, onLimit)
+	_, _ = a2.Run(context.Background(), "q", nil)
+	if len(infos) != 1 || infos[0].Trigger != "loop" {
+		t.Fatalf("infos = %+v", infos)
+	}
+	if d := infos[0].Detail; strings.Contains(d, "\n") || !strings.Contains(d, "poll review: progressing") {
+		t.Errorf("loop detail not one line: %q", d)
+	}
+}

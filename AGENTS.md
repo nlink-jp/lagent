@@ -475,6 +475,9 @@ answers.
   `— the server says: "…"`, so a quote in it cannot close the quotation.
   Other server text (results, `RemoteError`) rides inside the nonce wrap
   as it is.
+  The model's call details are folded the same way where they are
+  recorded (`turnCalls`, the loop's detail): they ride the operator's
+  round-limit question, and a multi-line command wrote lines there (#7).
 - **A read-lane network failure is explained even when silent.** The
   read lane has no network; `curl -s` prints nothing and exits 6, so the
   text-keyed `sandbox.DeniedHint` never fired and the model retried the

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The round-limit question keeps one line per recent call (#7). Each call
+  shows its detail, which for a shell command kept its newlines, so a
+  command the model wrote could add a line of its own to the question,
+  indented like the runtime's text. The detail is folded to one line where
+  it is recorded, and so is the repeated call a loop question names.
+
 ## [0.34.3] - 2026-11-30
 
 ### Fixed
