@@ -1013,8 +1013,10 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 			// model's text is folded to one line first: a multi-line
 			// command cannot add a line of its own shaped like the
 			// runtime's verdict (#7).
+			// The name is the model's text too, so the whole entry is
+			// folded, not only the detail.
 			traced := tools.OneLine(callDetail)
-			a.turnCalls = append(a.turnCalls, tc.Name+" "+traced)
+			a.turnCalls = append(a.turnCalls, tools.OneLine(tc.Name+" "+callDetail))
 			if len(a.turnCalls) > turnCallsKept {
 				a.turnCalls = a.turnCalls[len(a.turnCalls)-turnCallsKept:]
 			}
