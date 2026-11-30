@@ -58,7 +58,10 @@ The mechanism is gem-agent ADR-0093's, ported from gem-agent v0.85.1
    references into real controls after the ingress has seen only ASCII.
 4. **The plain REPL and `-p`**: stdout and stderr are wrapped once, at the top
    of `runREPL`, when — and only when — the stream is a terminal (`ls -q` /
-   `ls -w`). A pipe or a file still gets every byte.
+   `ls -w`). A pipe or a file still gets every byte. The subcommands are
+   wrapped the same way by the root command's `PersistentPreRun`:
+   `lagent sessions` shows the first line of each session's first message
+   (lagent#8, 2026-11-30).
 5. **Held by tests**: the message types read off `msgs.go`, every string
    filled hostile and driven through `Update`, the flush and `View`; the
    walker's kinds; the `Options` fields; character references through the

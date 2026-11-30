@@ -243,7 +243,8 @@ internal/inert/    the one predicate that makes outside text inert for a termina
                    internal/tui/inert.go (every message string by reflection at the
                    top of Update, every Options callback and shown text field, the
                    renderer factory) and cmd/inertstreams.go (plain REPL / -p
-                   streams, terminal only)
+                   and every subcommand's streams via the root's
+                   PersistentPreRun, terminal only)
 internal/bounded/  the one place a read, listing or process output is capped —
                    every primitive returns the `more` fact
 internal/archtest/ AST tests pinning confined opens, bounded reads and the
