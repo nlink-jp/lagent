@@ -478,6 +478,10 @@ answers.
   The model's call details are folded the same way where they are
   recorded (`turnCalls`, the loop's detail): they ride the operator's
   round-limit question, and a multi-line command wrote lines there (#7).
+  The operator's call reports fold at their own entrance:
+  `surface.toolCall` and `autoApproved`, `denyGate`, and `decideAuto` for
+  every auto reason (the approval prompt's reason line). Only the approval
+  dialog shows a call as written.
 - **A read-lane network failure is explained even when silent.** The
   read lane has no network; `curl -s` prints nothing and exits 6, so the
   text-keyed `sandbox.DeniedHint` never fired and the model retried the

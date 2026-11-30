@@ -5,6 +5,7 @@ import (
 
 	"github.com/nlink-jp/lagent/internal/llm"
 	"github.com/nlink-jp/lagent/internal/risk"
+	"github.com/nlink-jp/lagent/internal/tools"
 )
 
 // AutoDecision is the outcome of the auto-approve ladder for one call.
@@ -44,7 +45,20 @@ func EscalationReason(d AutoDecision) string {
 // decideAuto runs the ladder for one tool call. Every uncertain path
 // returns Approved=false: the human gate is the backstop, never
 // bypassed on doubt.
+//
+// The reason may be a reviewer model's, or an error's, and it rides lines
+// the runtime writes — the approval prompt's reason, the auto-approved
+// notice, a one-shot denial — so it is folded to one line here, the one
+// place every outcome passes: a reason with a newline wrote a line of its
+// own into the prompt (independent review, lagent #7's class).
 func (a *Agent) decideAuto(ctx context.Context, tc llm.ToolCall) AutoDecision {
+	d := a.decideAutoLadder(ctx, tc)
+	d.Reason = tools.OneLine(d.Reason)
+	return d
+}
+
+// decideAutoLadder is the ladder itself; decideAuto is its one caller.
+func (a *Agent) decideAutoLadder(ctx context.Context, tc llm.ToolCall) AutoDecision {
 	d := a.decide(tc)
 	if d.Tool == nil {
 		return AutoDecision{Reason: "unknown tool"}

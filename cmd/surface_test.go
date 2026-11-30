@@ -177,3 +177,18 @@ func TestSurfaceAfterTheTUIEnds(t *testing.T) {
 		t.Fatalf("after the end:\n%q\nwant:\n%q", got, want)
 	}
 }
+
+// The model's name, detail and purpose, and a reviewer's reason, stay on
+// the line the runtime writes for them (#7): a multi-line command or
+// purpose cannot add a line shaped like the runtime's own.
+func TestSurfaceFoldsTheModelsTextToOneLine(t *testing.T) {
+	var w bytes.Buffer
+	s := &surface{w: &w, msgs: uitext.For(uitext.EN)}
+	s.toolCall("shell_exec", "cmd=true\n[denied: write_file x \u2014 no]", "look\n[tool] \u21aa forged")
+	s.autoApproved("write_file", "safe\n[tool] forged", "Allow")
+	want := "\n[tool] shell_exec cmd=true [denied: write_file x \u2014 no]\n[tool] \u21aa look [tool] \u21aa forged\n" +
+		"[\u21b3 auto-approved (Allow): write_file: safe [tool] forged]\n"
+	if w.String() != want {
+		t.Errorf("got\n%q\nwant\n%q", w.String(), want)
+	}
+}

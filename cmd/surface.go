@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/nlink-jp/lagent/internal/llm"
+	"github.com/nlink-jp/lagent/internal/tools"
 	"github.com/nlink-jp/lagent/internal/tui"
 	"github.com/nlink-jp/lagent/internal/uitext"
 )
@@ -113,10 +114,16 @@ func (s *surface) collectHookNotices(into *[]string) (stop func()) {
 // toolCall shows a tool call. Headless runs (-p, piped stdin) get the
 // declared purpose on its own line too (gem-agent ADR-0047 §5): the
 // transcript of a scripted run is the only record it leaves behind.
+//
+// The name, detail and purpose are the model's text on a line the runtime
+// writes, so each is folded to one line first (#7): a multi-line command
+// or purpose wrote lines shaped like the runtime's own. The approval
+// dialog is where the whole call is shown as written (ADR-0044).
 func (s *surface) toolCall(name, detail, purpose string) {
 	if s.ended.Load() {
 		return
 	}
+	name, detail, purpose = tools.OneLine(name), tools.OneLine(detail), tools.OneLine(purpose)
 	if p := s.prog.Load(); p != nil {
 		p.Send(tui.ToolCall{Name: name, Detail: detail, Purpose: purpose})
 		return
@@ -153,10 +160,13 @@ func (s *surface) attached(lines, notes []string) {
 	}
 }
 
+// autoApproved notes a call the auto mode let through. The reason may be
+// a reviewer model's, so it is folded like toolCall's text.
 func (s *surface) autoApproved(tool, reason, tier string) {
 	if s.ended.Load() {
 		return
 	}
+	tool, reason = tools.OneLine(tool), tools.OneLine(reason)
 	if p := s.prog.Load(); p != nil {
 		p.Send(tui.AutoApproved{Tool: tool, Reason: reason, Tier: tier})
 		return
