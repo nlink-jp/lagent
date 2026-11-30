@@ -757,6 +757,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				break
 			}
 			m.thoughtTail += msg.Thought
+			// Only the last two lines are drawn: the tail is kept
+			// bounded, or a server streaming reasoning without end
+			// grows it and every repaint walks all of it (#5).
+			if len(m.thoughtTail) > thoughtTailKept {
+				m.thoughtTail = trimToTail(m.thoughtTail, thoughtTailKept)
+			}
 		case "retry":
 			m.retryLine = fmt.Sprintf(m.msgs.RetryFmt,
 				msg.Attempt, msg.Max, msg.Cause, (msg.DelayMS+999)/1000)
@@ -1189,6 +1195,21 @@ func (m Model) purposeText(purpose string) string {
 		return clip(strings.ReplaceAll(p, "\n", " "), 200)
 	}
 	return m.msgs.PurposeNone
+}
+
+// thoughtTailKept bounds the live thought tail in bytes; far more than
+// two lines of any terminal.
+const thoughtTailKept = 8 << 10
+
+// trimToTail keeps the last n bytes of s, starting on a rune boundary.
+func trimToTail(s string, n int) string {
+	s = s[len(s)-n:]
+	for i := 0; i < len(s) && i < utf8.UTFMax; i++ {
+		if utf8.RuneStart(s[i]) {
+			return s[i:]
+		}
+	}
+	return s
 }
 
 // thoughtView renders the live thought tail (gem-agent ADR-0033 §3), dim, capped

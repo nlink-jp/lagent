@@ -625,16 +625,19 @@ func TestTheOnlyBackoffIsRetryBackoff(t *testing.T) {
 	}
 }
 
-// A response that never ends is not held without bound (#5): past the
-// cap on text and arguments, reading stops with an error that says so,
-// whether the bytes come as text or as a tool call's arguments.
+// A response that never ends is not read without bound (#5): past the
+// cap on the stream, reading stops with an error that says so, whether
+// the bytes come as text, a tool call's arguments, reasoning, or chunks
+// that add nothing kept.
 func TestChatStreamStopsPastTheResponseCap(t *testing.T) {
 	defer func(n int) { maxResponseBytes = n }(maxResponseBytes)
 	maxResponseBytes = 4 << 10
 	chunk := strings.Repeat("x", 100)
 	for name, payload := range map[string]string{
-		"text":      `{"choices":[{"index":0,"delta":{"content":"` + chunk + `"}}]}`,
-		"arguments": `{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"t","arguments":"` + chunk + `"}}]}}]}`,
+		"text":        `{"choices":[{"index":0,"delta":{"content":"` + chunk + `"}}]}`,
+		"arguments":   `{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"t","arguments":"` + chunk + `"}}]}}]}`,
+		"reasoning":   `{"choices":[{"index":0,"delta":{"reasoning_content":"` + chunk + `"}}]}`,
+		"empty calls": `{"choices":[{"index":0,"delta":{"tool_calls":[{"index":7}]}}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

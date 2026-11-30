@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/nlink-jp/lagent/internal/uitext"
@@ -305,5 +306,21 @@ func TestAskDialog(t *testing.T) {
 	_ = next.(Model)
 	if got := <-resp4; got != -1 {
 		t.Errorf("drained ask = %d, want -1", got)
+	}
+}
+
+// The thought tail is bounded (#5): only its last lines are drawn, so a
+// server streaming reasoning without end does not grow it, and the cut
+// starts on a rune boundary with the newest text kept.
+func TestThoughtTailIsBounded(t *testing.T) {
+	m, _ := runningModel(t)
+	for i := 0; i < 400; i++ {
+		next, _ := m.Update(StreamUpdate{Kind: "thought", Thought: strings.Repeat("思", 30)})
+		m = next.(Model)
+	}
+	next, _ := m.Update(StreamUpdate{Kind: "thought", Thought: " newest"})
+	m = next.(Model)
+	if len(m.thoughtTail) > thoughtTailKept || !utf8.ValidString(m.thoughtTail) || !strings.HasSuffix(m.thoughtTail, " newest") {
+		t.Errorf("tail is %d bytes (cap %d), valid=%v", len(m.thoughtTail), thoughtTailKept, utf8.ValidString(m.thoughtTail))
 	}
 }

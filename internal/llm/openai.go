@@ -523,7 +523,14 @@ func (o *OpenAI) stream(ctx context.Context, body []byte, onText func(string)) (
 	}
 	sc := bufio.NewScanner(bodyReader)
 	sc.Buffer(make([]byte, 0, 64<<10), 16<<20) // a whole write_file argument can ride one line
+	read := 0
 	for sc.Scan() {
+		// Every byte of the stream counts against the bound, before the
+		// line is folded: text, names, arguments and reasoning alike, and
+		// the chunks that carry none of them (#5).
+		if read += len(sc.Bytes()); read > maxResponseBytes {
+			return nil, consumed, fmt.Errorf("stream: the response did not end within %d bytes; reading stopped", maxResponseBytes)
+		}
 		line := sc.Text()
 		if !strings.HasPrefix(line, "data:") {
 			continue
@@ -541,9 +548,6 @@ func (o *OpenAI) stream(ctx context.Context, body []byte, onText func(string)) (
 		}
 		if acc.fold(ch, onText, o.thoughtSink()) {
 			consumed = true
-		}
-		if acc.held > maxResponseBytes {
-			return nil, consumed, fmt.Errorf("stream: the response did not end within %d MiB of text and tool-call arguments; reading stopped", maxResponseBytes>>20)
 		}
 	}
 	if err := sc.Err(); err != nil {
@@ -563,12 +567,13 @@ func (o *OpenAI) thoughtSink() func(string) {
 	return func(s string) { o.observe(StreamEvent{Kind: "thought", Thought: s}) }
 }
 
-// maxResponseBytes bounds the text, tool names and arguments one
-// response may hold (#5). One line is capped by the scanner, and the
-// server's output is untrusted like its error bodies; without this the
-// sum of the lines grew until the operator stopped the turn. No answer a
-// turn can use comes near it (nagent holds the same bound). A variable
-// so a test can lower it.
+// maxResponseBytes bounds the stream one response is read from (#5).
+// One line is capped by the scanner, and the server's output is untrusted
+// like its error bodies; without this the sum of the lines grew until the
+// operator stopped the turn. It counts the stream, not what is kept, so
+// reasoning and chunks that add nothing are bounded too. No answer a turn
+// can use comes near it (nagent holds the same 64 MiB). A variable so a
+// test can lower it.
 var maxResponseBytes = 64 << 20
 
 // accumulator folds stream chunks into one Response. Tool calls arrive
@@ -580,7 +585,6 @@ type accumulator struct {
 	byIdx  map[int]*partialCall
 	finish string
 	usage  *wireUsage
-	held   int // bytes of text, names and arguments, against maxResponseBytes
 }
 
 type partialCall struct {
@@ -609,7 +613,6 @@ func (a *accumulator) fold(ch streamChunk, onText, onThought func(string)) bool 
 		if c.Delta.Content != "" {
 			content = true
 			a.text.WriteString(c.Delta.Content)
-			a.held += len(c.Delta.Content)
 			if onText != nil {
 				onText(c.Delta.Content)
 			}
@@ -629,7 +632,6 @@ func (a *accumulator) fold(ch streamChunk, onText, onThought func(string)) bool 
 				pc.name += d.Function.Name
 			}
 			pc.args.WriteString(d.Function.Arguments)
-			a.held += len(d.Function.Name) + len(d.Function.Arguments)
 		}
 	}
 	return content
