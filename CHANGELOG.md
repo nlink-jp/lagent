@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.34.3] - 2026-11-30
+
 ### Fixed
 
 - A server's `instructions` stay on its catalog line (#3). The catalog in
