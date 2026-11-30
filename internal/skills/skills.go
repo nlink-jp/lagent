@@ -301,11 +301,13 @@ func readSkill(dir, scope string, lim Limits) (*Skill, error) {
 		desc = string(r[:lim.MaxDescription]) + "…"
 	}
 	return &Skill{
-		descRunes:    descRunes,
-		Name:         name,
-		Entry:        filepath.Base(dir),
-		Description:  desc,
-		ArgumentHint: strings.TrimSpace(meta["argument-hint"]),
+		descRunes:   descRunes,
+		Name:        name,
+		Entry:       filepath.Base(dir),
+		Description: desc,
+		// The /skills listing gives the hint one line: folded like the
+		// description, so an `argument-hint: |` block cannot add lines.
+		ArgumentHint: oneLine(meta["argument-hint"]),
 		Dir:          realDir,
 		Scope:        scope,
 		root:         root,
