@@ -16,6 +16,9 @@
   carries the first sentence of the tool's description, and a description
   with a newline could add lines of its own to the list, such as a tool the
   server does not have. It is folded the same way.
+- An MCP tool description longer than 2,000 bytes is cut on a character
+  boundary. The cut was by bytes, so a description in Japanese or another
+  multi-byte script could end inside a character.
 
 ### Changed
 
