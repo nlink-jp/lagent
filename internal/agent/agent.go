@@ -859,8 +859,11 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 	limit := a.maxTurns
 	roundCap := a.maxTurns * roundCapMultiplier
 	// emptyAsked counts the re-sends after an empty completion
-	// (ADR-0007): bounded per turn, never a loop.
+	// (ADR-0007): bounded per turn, never a loop. nudge marks the next
+	// request as such a re-send; it is cleared when that request goes
+	// out, so a later round of the turn is sent without the line (#6).
 	emptyAsked := 0
+	nudge := false
 
 	for round := 0; ; round++ {
 		if round >= limit {
@@ -890,7 +893,8 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 		a.maybeAutoCompact(ctx)
 		sentEst := a.estimateRequest()
 		msgs := wrapToolMessages(a.history, a.tag, a.instructionTools)
-		if emptyAsked > 0 {
+		if nudge {
+			nudge = false
 			// A re-send after an empty completion carries a transient
 			// nudge (ADR-0007, second amendment): at the point the fault
 			// strikes hardest — a compile error just returned — the
@@ -941,6 +945,7 @@ func (a *Agent) Run(ctx context.Context, input string, onText func(string)) (out
 			})
 			if retry {
 				emptyAsked++
+				nudge = true
 				a.notify(a.msgs.EmptyRetried)
 				continue
 			}

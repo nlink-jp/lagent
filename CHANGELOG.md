@@ -9,6 +9,11 @@
   command the model wrote could add a line of its own to the question,
   indented like the runtime's text. The detail is folded to one line where
   it is recorded, and so is the repeated call a loop question names.
+- The nudge after an empty response rides the re-send alone (#6). Once a
+  re-send had happened, every later round of the same turn carried the
+  line "Reply now: give your final answer as text, or call a tool." too,
+  pushing the model to end the turn while it was working through tool
+  calls. ADR-0007 describes the line as the re-send's, and now it is.
 
 ## [0.34.3] - 2026-11-30
 

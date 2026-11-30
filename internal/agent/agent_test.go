@@ -359,6 +359,34 @@ func TestEmptyResponseDoesNotPoisonHistory(t *testing.T) {
 	}
 }
 
+// The nudge rides the re-send alone (#6): once a response has content,
+// the rounds after it — a tool call answered, its result sent back —
+// go out without the line.
+func TestEmptyNudgeRidesTheReSendAlone(t *testing.T) {
+	mb := &mockBackend{responses: []*llm.Response{
+		{FinishReason: "stop"},
+		{ToolCalls: []llm.ToolCall{{ID: "c1", Name: "list_files", Args: map[string]any{"path": "."}}}},
+		{Content: "done"},
+	}}
+	a := newLogAgent(t, &capturingLog{}, nil)
+	a.backend = mb
+	a.maxTurns = 5
+	if out, err := a.Run(context.Background(), "look", nil); err != nil || out != "done" {
+		t.Fatalf("out=%q err=%v", out, err)
+	}
+	if len(mb.calls) != 3 {
+		t.Fatalf("expected the request, the re-send and the round after the tool, got %d calls", len(mb.calls))
+	}
+	if last := mb.calls[1][len(mb.calls[1])-1]; last.Content != emptyNudge {
+		t.Errorf("the re-send must carry the nudge: last %+v", last)
+	}
+	for _, m := range mb.calls[2] {
+		if m.Content == emptyNudge {
+			t.Error("the round after the tool's result carried the nudge")
+		}
+	}
+}
+
 // TestEmptyResponseIsAskedAgain pins ADR-0007: an empty completion
 // re-sends the identical request, up to twice, notes each re-send,
 // and records every attempt; the retries have the same history the
