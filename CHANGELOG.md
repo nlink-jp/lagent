@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.34.4] - 2026-11-30
+
 ### Fixed
 
 - The round-limit question keeps one line per recent call (#7). Each call
