@@ -12,6 +12,10 @@
   folded to one line before the sentence is taken (whitespace runs become
   one space; control and format runes are dropped), and the sentence is
   quoted as the server's: `— the server says: "…"` (ADR-0004 §1, amended).
+- The tool list `mcp_load` returns keeps one line per tool. Each line
+  carries the first sentence of the tool's description, and a description
+  with a newline could add lines of its own to the list, such as a tool the
+  server does not have. It is folded the same way.
 
 ### Changed
 
