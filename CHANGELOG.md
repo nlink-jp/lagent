@@ -24,6 +24,12 @@
   any other arguments that are not a JSON object (#4). `null` decoded
   without an error into no arguments at all, so the tool ran on its
   defaults.
+- A skill's description is folded to one line of printable characters in
+  the skills catalog. Only `\r` and `\n` were joined, so a Unicode line
+  separator (U+2028, U+0085) or a format character such as a bidi override
+  reached the catalog line in the skill author's words. Every whitespace
+  run is now one space and control and format characters are dropped, as
+  for MCP servers' text.
 
 ## [0.34.3] - 2026-11-30
 
