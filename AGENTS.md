@@ -186,7 +186,7 @@ reads as an oversight to the next person, and gets "fixed" wrongly.
 |------|---------|
 | Build | `make build` → `dist/lagent` (never `go build` directly) |
 | Test | `make test` (or `go test ./...`) |
-| Lint | `make lint` (golangci-lint, org config in `.golangci.yml`) |
+| Lint | `make lint` (golangci-lint with the `gofmt` formatter, config in `.golangci.yml`) |
 | Vet + lint + test + docs mirror + release gate + build | `make check` |
 | Docs mirror only | `make docs-check` |
 | Release gate's own test | `make gate-check` |
