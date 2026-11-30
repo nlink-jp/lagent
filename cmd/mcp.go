@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/nlink-jp/lagent/internal/bounded"
 	"github.com/nlink-jp/lagent/internal/config"
@@ -233,7 +232,7 @@ func (inv mcpInventory) catalogLines(adv *mcpAdvertiser) []string {
 			continue
 		}
 		line := fmt.Sprintf("  - %s (%d tools: %s)", name, len(fns), strings.Join(fns, ", "))
-		if first := firstSentence(oneLine(inv.instructions[name])); first != "" {
+		if first := firstSentence(tools.OneLine(inv.instructions[name])); first != "" {
 			line += fmt.Sprintf(" — the server says: %q", clipRunes(first, catalogSentenceCap))
 		}
 		if adv != nil && adv.Loaded(name) {
@@ -250,27 +249,6 @@ func (inv mcpInventory) catalogLines(adv *mcpAdvertiser) []string {
 
 // catalogSentenceCap bounds the quoted sentence, in runes.
 const catalogSentenceCap = 200
-
-// oneLine reduces a server's text to one line of printable runes: every
-// run of whitespace, a newline included, becomes one space, and control
-// and format runes are dropped. The catalog line rides the runtime-facts
-// message, which the model reads as the runtime's own words; a server's
-// text carrying a newline left its line there and could stand as a
-// catalog entry or a note of its own (#3). The instructions cap bounds the
-// length, not the shape. firstSentence ends a sentence only at ". ", so
-// this runs first.
-func oneLine(s string) string {
-	s = strings.Map(func(r rune) rune {
-		switch {
-		case unicode.IsSpace(r):
-			return ' '
-		case unicode.IsControl(r), unicode.Is(unicode.Cf, r):
-			return -1
-		}
-		return r
-	}, s)
-	return strings.Join(strings.Fields(s), " ")
-}
 
 // warnUnmatched names every exclude entry that did no work, with its own
 // remedy (gem-agent ADR-0077 §2). Checked against the whole inventory because a

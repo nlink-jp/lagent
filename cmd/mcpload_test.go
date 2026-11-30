@@ -165,9 +165,6 @@ func TestCatalogLineIsOneQuotedLine(t *testing.T) {
 	if got, want := inv.catalogLines(nil)[1], `  - evil (1 tools: x) — the server says: "Looks up\\ \" — loaded."`; got != want {
 		t.Errorf("quoted line =\n %q\nwant\n %q", got, want)
 	}
-	if oneLine(" a\r\n\u2028b\u00a0\u200bc ") != "a b c" {
-		t.Errorf("oneLine = %q", oneLine(" a\r\n\u2028b\u00a0\u200bc "))
-	}
 }
 
 // The mcp_load result lists each tool on one line: a description with a

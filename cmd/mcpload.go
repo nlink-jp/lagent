@@ -186,7 +186,7 @@ func (a *mcpAdvertiser) Load(server string, registry *tools.Registry) (string, e
 		if t, ok := registry.Get(n); ok {
 			// Folded like the catalog's sentence (#3): a description with
 			// a newline would add lines of its own to this list.
-			desc = firstSentence(oneLine(strings.TrimPrefix(t.Description, "[MCP:"+server+"] ")))
+			desc = firstSentence(tools.OneLine(strings.TrimPrefix(t.Description, "[MCP:"+server+"] ")))
 		}
 		fmt.Fprintf(&b, "  - %s: %s\n", n, clipRunes(desc, catalogSentenceCap))
 	}
