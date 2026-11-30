@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/nlink-jp/lagent/internal/bounded"
 	"github.com/nlink-jp/nlk/backoff"
 )
 
@@ -165,8 +166,10 @@ type APIError struct {
 
 func (e *APIError) Error() string {
 	body := strings.TrimSpace(e.Body)
-	if len(body) > 600 {
-		body = body[:600] + "…"
+	// Cut on a rune boundary: a local server's error text can be in any
+	// script, and a byte cut could end it inside a character.
+	if cut := string(bounded.CutRunes([]byte(body), 600)); len(cut) < len(body) {
+		body = cut + "…"
 	}
 	return fmt.Sprintf("API error %d: %s", e.Status, body)
 }
