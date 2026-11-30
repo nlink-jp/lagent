@@ -467,11 +467,14 @@ answers.
   registered tool before any gate. The catalog rides the facts message,
   so `AnnounceSession` runs after the MCP connect (startup, `/clear`,
   `/mcp reload`), never before. Anything that changes the connected set
-  calls `adv.setInventory` then `ag.RefreshTools()`. A server's text that
-  rides a line the runtime writes goes through `oneLine` first (ADR-0004
-  §1, #3): the facts message is read as the runtime's own words, and a
-  newline in a server's sentence let it write lines of its own there. The
-  catalog sentence is also quoted as `— the server says: "…"`.
+  calls `adv.setInventory` then `ag.RefreshTools()`. A server's sentence
+  in the runtime-facts catalog and in the `mcp_load` list goes through
+  `oneLine` first (ADR-0004 §1, #3): the facts message is read as the
+  runtime's own words, and a newline in a server's sentence let it write
+  lines of its own there. The catalog sentence is also quoted with `%q` as
+  `— the server says: "…"`, so a quote in it cannot close the quotation.
+  Other server text (results, `RemoteError`) rides inside the nonce wrap
+  as it is.
 - **A read-lane network failure is explained even when silent.** The
   read lane has no network; `curl -s` prints nothing and exits 6, so the
   text-keyed `sandbox.DeniedHint` never fired and the model retried the
