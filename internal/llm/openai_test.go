@@ -664,3 +664,31 @@ func TestChatStreamStopsPastTheResponseCap(t *testing.T) {
 		t.Fatalf("below the cap: %v %+v", err, resp)
 	}
 }
+
+// Arguments of `null` are not a JSON object (#4): the call carries an
+// ArgsError and no Args, so it is refused rather than run on the tool's
+// defaults. `{}` stays a call with no arguments.
+func TestChatStreamNullArgumentsAreRefused(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sse(w,
+			`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"write_file","arguments":"nu"}}]},"finish_reason":null}]}`,
+			`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ll "}}]},"finish_reason":null}]}`,
+			`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"b","function":{"name":"list_files","arguments":"{}"}}]},"finish_reason":null}]}`,
+			`{"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`,
+		)
+	}))
+	defer srv.Close()
+	resp, err := newTestBackend(t, srv, ProviderLMStudio).ChatStream(context.Background(), "", []Message{{Role: RoleUser, Content: "go"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.ToolCalls) != 2 {
+		t.Fatalf("calls = %+v", resp.ToolCalls)
+	}
+	if c := resp.ToolCalls[0]; c.Args != nil || c.ArgsError != "arguments are null, not a JSON object" {
+		t.Errorf("a null-argument call was not refused: %+v", c)
+	}
+	if c := resp.ToolCalls[1]; c.Args == nil || c.ArgsError != "" {
+		t.Errorf("an empty object was refused: %+v", c)
+	}
+}

@@ -659,6 +659,11 @@ func (a *accumulator) response() (*Response, error) {
 			// The model's arguments were not a JSON object. Surface it
 			// to the model through the executor rather than guessing.
 			tc.ArgsError = fmt.Sprintf("arguments are not a JSON object: %v", err)
+		} else if args == nil {
+			// `null` decodes without an error and leaves the map nil:
+			// run as it is, the call would take the tool's defaults,
+			// the failure ArgsError exists to prevent (#4).
+			tc.ArgsError = "arguments are null, not a JSON object"
 		} else {
 			tc.Args = args
 		}

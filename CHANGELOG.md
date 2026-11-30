@@ -20,6 +20,10 @@
   the configured port — grew the response in memory until you stopped the
   turn. Past the cap the turn now ends with an error saying the response
   did not end.
+- A tool call whose arguments are `null` is refused with the reason, like
+  any other arguments that are not a JSON object (#4). `null` decoded
+  without an error into no arguments at all, so the tool ran on its
+  defaults.
 
 ## [0.34.3] - 2026-11-30
 
