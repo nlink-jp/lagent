@@ -14,6 +14,12 @@
   line "Reply now: give your final answer as text, or call a tool." too,
   pushing the model to end the turn while it was working through tool
   calls. ADR-0007 describes the line as the re-send's, and now it is.
+- A streamed response is held to 64 MiB of text and tool-call arguments
+  (#5). One line of the stream was capped, but not their sum, so a server
+  that kept streaming — a misbehaving one, or something else answering on
+  the configured port — grew the response in memory until you stopped the
+  turn. Past the cap the turn now ends with an error saying the response
+  did not end.
 
 ## [0.34.3] - 2026-11-30
 

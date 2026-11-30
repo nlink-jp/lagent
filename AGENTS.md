@@ -691,8 +691,10 @@ answers.
   a fix to the composition is made in both runtimes. The judge gets a
   fresh tag per call, as nlk/guard requires.
 - **The OpenAI client reads are bounded by hand** — `io.LimitReader` on
-  error bodies and the probe, a 16 MiB scanner buffer on the stream —
-  and `internal/archtest` allowlists them by name with the reason.
+  error bodies and the probe, a 16 MiB scanner buffer on the stream, and
+  `maxResponseBytes` (64 MiB) on the text, names and arguments one
+  response holds, since a line cap does not bound the sum (#5) — and
+  `internal/archtest` allowlists them by name with the reason.
   A new read there needs the same.
 - **`LAGENT_LLM_TRACE` is the one file where reasoning content lands.**
   The trace is the request body and the raw stream as sent — the

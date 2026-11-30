@@ -624,3 +624,43 @@ func TestTheOnlyBackoffIsRetryBackoff(t *testing.T) {
 		t.Fatalf("backoff.New is called %d time(s) and retryBackoff %d — want one constructor, in use", built, used)
 	}
 }
+
+// A response that never ends is not held without bound (#5): past the
+// cap on text and arguments, reading stops with an error that says so,
+// whether the bytes come as text or as a tool call's arguments.
+func TestChatStreamStopsPastTheResponseCap(t *testing.T) {
+	defer func(n int) { maxResponseBytes = n }(maxResponseBytes)
+	maxResponseBytes = 4 << 10
+	chunk := strings.Repeat("x", 100)
+	for name, payload := range map[string]string{
+		"text":      `{"choices":[{"index":0,"delta":{"content":"` + chunk + `"}}]}`,
+		"arguments": `{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"t","arguments":"` + chunk + `"}}]}}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				for i := 0; i < 1000; i++ {
+					if _, err := fmt.Fprintf(w, "data: %s\n\n", payload); err != nil {
+						return
+					}
+				}
+				fmt.Fprint(w, "data: [DONE]\n\n")
+			}))
+			defer srv.Close()
+			o := newTestBackend(t, srv, ProviderLMStudio)
+			_, err := o.ChatStream(context.Background(), "s", []Message{{Role: RoleUser, Content: "hi"}}, nil, nil)
+			if err == nil || !strings.Contains(err.Error(), "did not end") {
+				t.Fatalf("err = %v, want the response-cap error", err)
+			}
+		})
+	}
+	// Below the cap nothing changes.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sse(w, `{"choices":[{"index":0,"delta":{"content":"`+chunk+`"},"finish_reason":"stop"}]}`)
+	}))
+	defer srv.Close()
+	resp, err := newTestBackend(t, srv, ProviderLMStudio).ChatStream(context.Background(), "s", []Message{{Role: RoleUser, Content: "hi"}}, nil, nil)
+	if err != nil || resp.Content != chunk {
+		t.Fatalf("below the cap: %v %+v", err, resp)
+	}
+}
