@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.34.5] - 2026-11-30
+
 ### Fixed
 
 - `lagent sessions` shows each session's first message with its control
