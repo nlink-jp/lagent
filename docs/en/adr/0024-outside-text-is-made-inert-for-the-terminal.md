@@ -56,12 +56,14 @@ The mechanism is gem-agent ADR-0093's, ported from gem-agent v0.85.1
    for the dark and light styles, closed with a reset at the reply's end, and
    nothing for the plain style — because goldmark decodes character
    references into real controls after the ingress has seen only ASCII.
-4. **The plain REPL and `-p`**: stdout and stderr are wrapped once, at the top
-   of `runREPL`, when — and only when — the stream is a terminal (`ls -q` /
-   `ls -w`). A pipe or a file still gets every byte. The subcommands are
-   wrapped the same way by the root command's `PersistentPreRun`:
-   `lagent sessions` shows the first line of each session's first message
-   (lagent#8, 2026-11-30).
+4. **The plain REPL, `-p` and the subcommands**: stdout and stderr are
+   wrapped before any command runs, by the root command's
+   `PersistentPreRun`, when — and only when — the stream is a terminal
+   (`ls -q` / `ls -w`). A pipe or a file still gets every byte. The root's
+   streams are wrapped too, since cobra prints a subcommand's error through
+   them; `lagent sessions` shows the first line of each session's first
+   message (lagent#8, 2026-11-30). `runREPL` still calls the wrap first
+   thing, and finds the streams already wrapped.
 5. **Held by tests**: the message types read off `msgs.go`, every string
    filled hostile and driven through `Update`, the flush and `View`; the
    walker's kinds; the `Options` fields; character references through the

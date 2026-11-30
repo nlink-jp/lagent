@@ -138,9 +138,10 @@ run, so give third-party text to `-p`.
   still read (ADR-0036).
 - **Terminal safety:** text the model writes, and the other text from
   outside the runtime the TUI and `lagent sessions` show, reaches the
-  terminal with its control characters removed, so a prompt-injected reply cannot retitle the window,
-  write the clipboard, move the cursor or disguise a command in an approval
-  dialog; `-p` output stays byte-for-byte to a pipe or a file (ADR-0024).
+  terminal with its control characters removed, so a prompt-injected
+  reply cannot retitle the window, write the clipboard, move the cursor or
+  disguise a command in an approval dialog; `-p` output stays byte-for-byte
+  to a pipe or a file (ADR-0024).
 - **Hooks:** `[[hooks.pre_tool_use]]` runs your guard script before a
   model tool call, on Claude Code's contract, so the same script that
   guards Claude Code guards this runtime; a deny is final, whatever the
