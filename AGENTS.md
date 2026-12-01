@@ -321,6 +321,26 @@ answers.
 
 ## Gotchas
 
+- **The model writes none of the protected places, and a file write is
+  judged where it lands** (ADR-0057). `cmd/protected.go` builds the places
+  once at startup from the names as read (`sandbox.PlaceSpellings` walks
+  each link and protects its entry): the configuration home, the state
+  directory, the configuration file in effect and its `policy.toml`
+  (with `.tmp` / `.lock`) and risk rules, every entry of the configuration
+  home, the state directory and `skills/` that is a link, and gem-agent's and nagent's's
+  configuration and state. One list, three enforcers: the lanes
+  (`protectedRules` before the persistent names, then `reallowInside` for
+  the work directory and cache), `risk.Protect` on both of `decide`'s
+  classifications (the resolved path and the written name), and
+  `RefuseRoot`. A lane rebuilt on a grant or `/clear` reads the places from
+  the registry — pass `registry.Protected()`, never nil. `replaceFile`
+  holds the deepest existing directory, reads its path back
+  (`heldPath`/`landingPath`) and asks the `WriteJudge` the agent puts on the
+  context before creating anything; make missing directories only after
+  that, through `makeDirIn`. Every new file write path goes through
+  `replaceFile`, or it skips the judge. A project inside a place is
+  written by no write-lane command: `VerifyWriteLane` proves the lane in
+  the work directory there, and startup says so once.
 - **The session is assembled from parts; keep it so** (ADR-0054). A
   startup step goes into the phase it belongs to in `cmd/startup.go`,
   never back into `runREPL`; a phase that needs another's result takes
