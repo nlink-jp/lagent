@@ -234,6 +234,15 @@ Do not add a directory above projects you open with an agent as a write
 directory. A command can move a directory holding an `AGENTS.md` or a git
 hook into it; lagent tells you when that happens, but does not stop it.
 
+lagent's own configuration and state (`~/.config/lagent`,
+`~/.local/state/lagent`, and the files beside a `--config` elsewhere) stay
+out of the model's reach wherever a session starts — in `~/.config`, say:
+shell commands cannot write them, a file tool's write there asks you even
+under `--auto`, and a link on the way to one of them is guarded too. A file
+write that something moved after it was judged, such as a directory
+swapped for a link, is refused and writes nothing. MCP servers run outside
+the sandbox and can still write there, so choose them with that in mind.
+
 ## Attachments
 
 `@<path>` attaches a project file or directory; `@<image>` attaches an

@@ -173,6 +173,9 @@ type Registry struct {
 	// counter: the goroutine holding the syscall is the child's, and
 	// the exit receipt is the parent's.
 	abandoned *atomic.Int64
+	// protected are lagent's own places (ADR-0057 §2): a file tool's
+	// write there is the operator's to approve.
+	protected []string
 }
 
 // New creates the registry. projectDir must exist; it is resolved to a
@@ -207,6 +210,21 @@ func New(projectDir string, execFn ExecFunc, shellTimeout time.Duration) (*Regis
 
 // ProjectDir returns the resolved project directory.
 func (r *Registry) ProjectDir() string { return r.projectDir }
+
+// SetProtected names lagent's own places (ADR-0057 §2). Set it before the
+// session runs.
+func (r *Registry) SetProtected(places []string) {
+	r.protected = append([]string(nil), places...)
+}
+
+// Protected returns lagent's own places; a Subset registry reads its
+// parent's.
+func (r *Registry) Protected() []string {
+	if r.protected == nil && r.parent != nil {
+		return r.parent.Protected()
+	}
+	return append([]string(nil), r.protected...)
+}
 
 // WorkDir returns the session work directory, or "" when none is set.
 func (r *Registry) WorkDir() string { return r.rootState().workDir }

@@ -552,8 +552,8 @@ func runTurnWith(parent context.Context, ladder *interruptLadder, fn func(ctx co
 // this machine (notes say why when it did not); with the sandbox off,
 // direct bash and Confined=false — the unconfined mode the agent gates
 // as the operator's alone.
-func buildExecFn(sandboxOn bool, projectDir, workDir string, denyExec []string, caches map[string]string, persistentParents []string, added []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, error) {
-	fn, enf, notes, left, err := buildLanes(sandboxOn, projectDir, workDir, denyExec, caches, persistentParents, added)
+func buildExecFn(sandboxOn bool, projectDir, workDir string, denyExec []string, caches map[string]string, persistentParents, protected []string, added []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, error) {
+	fn, enf, notes, left, err := buildLanes(sandboxOn, projectDir, workDir, denyExec, caches, persistentParents, protected, added)
 	if len(left) > 0 {
 		if err != nil {
 			err = fmt.Errorf("%w; %s", err, sandbox.LeftoverNote(left))
@@ -566,7 +566,7 @@ func buildExecFn(sandboxOn bool, projectDir, workDir string, denyExec []string, 
 
 // buildLanes is buildExecFn with the probes' leftovers (ADR-0041 §2)
 // apart from its notes, returned whatever the result.
-func buildLanes(sandboxOn bool, projectDir, workDir string, denyExec []string, caches map[string]string, persistentParents []string, added []sandbox.AddedRoot) (_ tools.LaneExecFunc, _ sandbox.Enforcement, _ []string, leftovers []string, _ error) {
+func buildLanes(sandboxOn bool, projectDir, workDir string, denyExec []string, caches map[string]string, persistentParents, protected []string, added []sandbox.AddedRoot) (_ tools.LaneExecFunc, _ sandbox.Enforcement, _ []string, leftovers []string, _ error) {
 	if !sandboxOn {
 		return func(ctx context.Context, command string, lane sandbox.Lane) *exec.Cmd {
 			cmd := exec.CommandContext(ctx, shell, "-c", command)
@@ -595,7 +595,7 @@ func buildLanes(sandboxOn bool, projectDir, workDir string, denyExec []string, c
 	if real, err := sandbox.ResolveKept(projectDir); err == nil {
 		projectDir = real
 	}
-	spec := sandbox.Spec{ProjectDir: projectDir, DenyExec: append(append([]string{}, sandbox.DefaultDenyExec...), denyExec...), PersistentParents: persistentParents, Added: added}
+	spec := sandbox.Spec{ProjectDir: projectDir, DenyExec: append(append([]string{}, sandbox.DefaultDenyExec...), denyExec...), PersistentParents: persistentParents, Added: added, Protected: protected}
 	if workDir != "" {
 		// The session work directory (gem-agent ADR-0058). A shell command told to
 		// put its output in $LAGENT_WORK_DIR has to be able to.
@@ -1205,7 +1205,7 @@ func rotateWorkDir(registry *tools.Registry, shellExec *liveExec, sandboxOn bool
 		notes = append(notes, fmt.Sprintf("file tools keep the previous work directory: %v", err))
 	}
 	fn, enf, laneNotes, dropped, err := buildWithoutFailedRoots(added, func(roots []sandbox.AddedRoot) (tools.LaneExecFunc, sandbox.Enforcement, []string, error) {
-		return buildExecFn(sandboxOn, projectDir, dir, denyExec, caches, persistentParents, roots)
+		return buildExecFn(sandboxOn, projectDir, dir, denyExec, caches, persistentParents, registry.Protected(), roots)
 	})
 	if err != nil {
 		notes = append(notes, fmt.Sprintf("shell commands keep the previous sandbox profile: %v", err))
