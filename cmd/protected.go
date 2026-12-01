@@ -112,11 +112,13 @@ var siblingRuntimes = []struct{ name, stateEnv string }{
 	{"nagent", "NAGENT_STATE_DIR"},
 }
 
-// siblingPlaces returns the sibling runtimes' configuration homes and
-// state directories, as each of them would find them: ~/.config/<name>,
-// and $<NAME>_STATE_DIR or ~/.local/state/<name>. What a sibling's own
-// configuration points at elsewhere (`~/.config/gem-agent`, `~/.config/nagent`' --config, nagent's
-// runbook set) is not known here.
+// siblingPlaces returns the sibling runtimes' configuration homes, their
+// skills directories (read one level down, as the own one is: a link per
+// skill into a dotfiles tree) and their state directories, as each of
+// them would find them: ~/.config/<name>, ~/.config/<name>/skills, and
+// $<NAME>_STATE_DIR or ~/.local/state/<name>. What a sibling's own
+// configuration points at elsewhere — its --config, nagent's runbook
+// set — is not known here.
 func siblingPlaces() []string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
@@ -125,6 +127,7 @@ func siblingPlaces() []string {
 	var out []string
 	for _, s := range siblingRuntimes {
 		out = append(out, filepath.Join(home, ".config", s.name))
+		out = append(out, filepath.Join(home, ".config", s.name, "skills"))
 		if d := os.Getenv(s.stateEnv); d != "" {
 			out = append(out, d)
 		} else {
