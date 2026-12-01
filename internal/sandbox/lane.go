@@ -160,10 +160,10 @@ var DefaultDenyExec = []string{
 // sessions trust, anchored under projectDir at any depth: the
 // version-control hooks, config and info directory, the instruction
 // files (AGENTS.md, CLAUDE.md, AGENT.md, GEMINI.md), the runtime's own
-// configuration (.mcp.json, .lagent.toml), the sibling runtime's
-// (.gem-agent.toml — the two share projects, and a file only one of
-// them protects is a file the other's model may rewrite) and the
-// .claude directory.
+// configuration (.mcp.json, .lagent.toml), the sibling runtimes'
+// (.gem-agent.toml, .nagent.toml — the three share projects, and a file
+// only one of them protects is a file another's model may rewrite) and
+// the .claude directory.
 // The write lane denies writes to them; the operator lane allows them.
 // The same set decides the file tools' OperatorOnly verdict (gem-agent ADR-0072
 // §1.4), so the two cannot disagree.
@@ -204,7 +204,7 @@ func PersistentFiles(projectDir string) []string {
 		fmt.Sprintf(`(regex #"%s\.git/(.*/)?commondir$")`, anchor),
 		fmt.Sprintf(`(regex #"%s\.claude(/|$)")`, anchor),
 		fmt.Sprintf(`(regex #"%s(AGENTS|AGENT|CLAUDE|GEMINI)\.md$")`, anchor),
-		fmt.Sprintf(`(regex #"%s(\.mcp\.json|\.lagent\.toml|\.gem-agent\.toml)$")`, anchor),
+		fmt.Sprintf(`(regex #"%s(\.mcp\.json|\.lagent\.toml|\.gem-agent\.toml|\.nagent\.toml)$")`, anchor),
 	}
 }
 
@@ -267,7 +267,7 @@ func PersistentFile(rel string) bool {
 		}
 	}
 	switch filepath.Base(c) {
-	case "agents.md", "agent.md", "claude.md", "gemini.md", ".mcp.json", ".lagent.toml", ".gem-agent.toml":
+	case "agents.md", "agent.md", "claude.md", "gemini.md", ".mcp.json", ".lagent.toml", ".gem-agent.toml", ".nagent.toml":
 		return true
 	}
 	return false
