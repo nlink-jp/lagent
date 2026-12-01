@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-01
+
 ### Security
 
 - lagent's own configuration and state stay out of the model's reach
