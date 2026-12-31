@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-31
+
 ### Fixed
 
 - Release archives no longer contain the absolute paths of the machine that built
